@@ -1,5 +1,34 @@
 import nodemailer from "nodemailer";
 
+const sendWithResend = async ({ to, from, subject, html }) => {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is missing");
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      from: from || "SkillBridge <onboarding@resend.dev>",
+      to: [to],
+      subject,
+      html
+    })
+  });
+
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(`Resend API failed (${response.status}): ${details}`);
+  }
+};
+
+const getFrontendUrl = () =>
+  (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+
 const getTransport = (portOverride) => {
   const host = process.env.SMTP_HOST || "smtp.gmail.com";
   const port = Number(portOverride || process.env.SMTP_PORT || 587);
@@ -34,6 +63,11 @@ const sendMail = async ({ to, subject, html }) => {
     html
   };
 
+  if (process.env.RESEND_API_KEY) {
+    await sendWithResend(delivery);
+    return;
+  }
+
   try {
     await getTransport().sendMail(delivery);
   } catch (error) {
@@ -55,7 +89,7 @@ const sendMail = async ({ to, subject, html }) => {
 };
 
 export const sendVerificationEmail = async ({ email, fullname, token }) => {
-  const baseUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const baseUrl = getFrontendUrl();
   const verificationUrl = `${baseUrl}/verify-email/${token}`;
 
   await sendMail({
@@ -77,7 +111,7 @@ export const sendVerificationEmail = async ({ email, fullname, token }) => {
 };
 
 export const sendPasswordResetEmail = async ({ email, fullname, token }) => {
-  const baseUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const baseUrl = getFrontendUrl();
   const resetUrl = `${baseUrl}/reset-password/${token}`;
 
   await sendMail({
@@ -106,7 +140,7 @@ export const sendApplicationReceivedEmail = async ({
   location,
   applicationId
 }) => {
-  const baseUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const baseUrl = getFrontendUrl();
   const applicationsUrl = `${baseUrl}/job-seeker/applications`;
 
   await sendMail({
@@ -136,7 +170,7 @@ export const sendApplicationStatusEmail = async ({
   jobTitle,
   status
 }) => {
-  const baseUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const baseUrl = getFrontendUrl();
   const applicationsUrl = `${baseUrl}/job-seeker/applications`;
 
   await sendMail({
