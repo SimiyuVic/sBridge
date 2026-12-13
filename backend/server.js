@@ -17,7 +17,7 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(
   cors({
-    origin: ["http://localhost:5173", "https://skill-bridge-online.vercel.app/"],
+    origin: ["http://localhost:5173", "https://sbridge-frontend.vercel.app"],
     credentials: true,
   }),
 ); 
