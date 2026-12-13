@@ -3,7 +3,7 @@ const config = {
         apiUrl: "http://localhost:7000"
     },
     production: {
-        apiUrl: "https://sbridge-lcuq.onrender.com" //render api
+        apiUrl: "https://sbridge-lcuq.onrender.com/" //render api
     } 
 };
 
