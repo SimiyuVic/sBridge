@@ -83,6 +83,10 @@ export const handlePaymentCallback = async (req, res) => {
         payment.status = "failed";
         payment.resultDescription = "Payment amount did not match expected amount";
         await payment.save();
+        await Job.findByIdAndUpdate(payment.jobId, {
+          paymentStatus: "unpaid",
+          isPublished: false
+        });
 
         // Acknowledge the callback after recording the amount mismatch.
         return res.status(200).json({

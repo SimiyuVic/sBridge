@@ -1,61 +1,86 @@
-import { CiLocationOn } from "react-icons/ci";
 import { Link } from "react-router-dom";
+import { FaMapMarkerAlt, FaClock, FaBuilding, FaArrowRight, FaCalendarAlt } from "react-icons/fa";
 
 const JobCards = ({ allJobs }) => {
+    const getDeadlineLabel = (deadline) => {
+        if (!deadline) return "No deadline";
+
+        const deadlineDate = new Date(deadline);
+        if (Number.isNaN(deadlineDate.getTime())) return "Deadline unavailable";
+
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startOfDeadline = new Date(
+            deadlineDate.getFullYear(),
+            deadlineDate.getMonth(),
+            deadlineDate.getDate()
+        );
+        const daysLeft = Math.ceil((startOfDeadline - startOfToday) / (1000 * 60 * 60 * 24));
+
+        if (daysLeft < 0) return "Expired";
+        if (daysLeft === 0) return "Expires today";
+        if (daysLeft === 1) return "Expires in 1 day";
+        return `Expires in ${daysLeft} days`;
+    };
+
     return (
-        <div>
-            <div className="row mt-2">
-                {
-                    allJobs.map((job) => (
-                        <div className=" col-lg-4 mb-4" key={job.id}>
-                            <div className="card h-100 border-0 shadow-sm rounded-4 p-3">
+        <div className="row g-3">
+            {allJobs.map((job) => {
+                const deadlineLabel = getDeadlineLabel(job.deadline);
+                const isExpired = deadlineLabel === "Expired";
 
-                                {/* Job Title + Type */}
-                                <div className="d-flex justify-content-between mb-2">
-                                    <h5 className="fw-bold mb-0 text-dark">
-                                        {job.jobTitle}
-                                    </h5>
-
-                                    <span className="fw-bold text-danger">
-                                        {job.discretion}
+                return (
+                    <div className="col-md-6 col-xl-4" key={job._id}>
+                        <article className="card h-100 border-0 shadow-sm rounded-4">
+                            <div className="card-body d-flex flex-column p-4">
+                                <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+                                    <span className="badge bg-primary bg-opacity-10 text-primary px-3 py-2">
+                                        {job.employmentType || "Full time"}
+                                    </span>
+                                    <span className={`badge ${isExpired ? "bg-secondary" : "bg-warning"} bg-opacity-10 ${isExpired ? "text-secondary" : "text-warning"} px-2 py-2`}>
+                                        <FaCalendarAlt className="me-1" />
+                                        {deadlineLabel}
                                     </span>
                                 </div>
 
-                                {/* Location */}
-                                <p className="text-muted mb-2">
-                                    <CiLocationOn className="me-1" />
-                                    {job.location}
-                                </p>
+                                <h3 className="h5 fw-bold text-dark mb-2">{job.jobTitle}</h3>
 
-                                {/* Company */}
-                                <h6 className="text-primary fw-semibold mb-3">
-                                    {job.companyName}
-                                </h6>
-
-                                {/* Description */}
-                                <p className="text-muted small">
-                                    {job.jobDescription?.slice(0, 100)}...
-                                </p>
-
-                                {/* Footer */}
-                                <div className="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
-                                    <small className="text-muted">
-                                        View opportunity
-                                    </small>
-
-                                    <Link 
-                                    className="btn btn-primary btn-sm rounded-pill px-3"
-                                    to={`/job-details/${job.id}`}
-                                    >
-                                        More Details
-                                    </Link>
+                                <div className="text-primary fw-semibold mb-2">
+                                    <FaBuilding className="me-2" />
+                                    {job.companyName || "Company"}
                                 </div>
 
+                                <div className="d-flex flex-wrap gap-3 text-muted small mb-3">
+                                    <span>
+                                        <FaMapMarkerAlt className="me-1" />
+                                        {job.location || "Location not specified"}
+                                    </span>
+                                    {job.experience && (
+                                        <span>
+                                            <FaClock className="me-1" />
+                                            {job.experience}
+                                        </span>
+                                    )}
+                                </div>
+
+                                <p className="text-muted small flex-grow-1 mb-4">
+                                    {job.jobDescription
+                                        ? `${job.jobDescription.slice(0, 120)}${job.jobDescription.length > 120 ? "..." : ""}`
+                                        : "A new opportunity is waiting for the right candidate."}
+                                </p>
+
+                                <Link
+                                    className="btn btn-primary d-flex align-items-center justify-content-center gap-2 mt-auto"
+                                    to={`/job-details/${job._id}`}
+                                >
+                                    View opportunity
+                                    <FaArrowRight />
+                                </Link>
                             </div>
-                        </div>
-                    ))
-                }
-            </div>
+                        </article>
+                    </div>
+                );
+            })}
         </div>
     );
 }

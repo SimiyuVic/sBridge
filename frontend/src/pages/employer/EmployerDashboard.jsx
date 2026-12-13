@@ -6,6 +6,7 @@ import axios from "axios";
 const EmployerDashboard = () => {
 
     const [allData, setAllData] = useState(null);
+    //console.log(allData);
     const backendLink = useSelector((state) => state.prod.link);
 
     useEffect(() => {
@@ -15,7 +16,7 @@ const EmployerDashboard = () => {
                     withCredentials: true
                 });
 
-                setAllData(response.data.allJobs.jobData);
+                setAllData(response.data.allJobs);
             }
             catch (error) {
                 toast.error(error.response.data.message);
@@ -40,7 +41,7 @@ const EmployerDashboard = () => {
                         {
                             allData ? (
                                 <h3 className="fw-bold mb-0">
-                                    {allData}
+                                    {allData.jobData}
                                 </h3>
                             ) : (
                                 <h3 className="fw-bold mb-0">
@@ -63,7 +64,17 @@ const EmployerDashboard = () => {
                 <div className="col-md-4">
                     <div className="border rounded-3 p-3">
                         <p className="text-muted mb-2">Active Jobs</p>
-                        <h3 className="fw-bold mb-0">--</h3>
+                        {
+                            allData ? (
+                                <h3 className="fw-bold mb-0">
+                                    {allData.activeJobs}
+                                </h3>
+                            ) : (
+                                <h3 className="fw-bold mb-0">
+                                    --
+                                </h3>
+                            )
+                        }
                         <small className="text-muted">Currently available listings</small>
                     </div>
                 </div>

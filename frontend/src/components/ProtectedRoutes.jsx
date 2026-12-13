@@ -8,6 +8,7 @@ const ProtectedRoute = ({ allowedRoles }) => {
 
     const loggedIn = useSelector((state) => state.auth.isLoggedIn);
     const user = useSelector((state) => state.auth.user);
+    const role = typeof user === "string" ? user : user?.role;
 
     useEffect(() => {
         if (!loggedIn || !user) {
@@ -21,7 +22,7 @@ const ProtectedRoute = ({ allowedRoles }) => {
     }
 
     // Check user role
-    if (!allowedRoles.includes(user.role)) {
+    if (!allowedRoles.includes(role)) {
         return <Navigate to="/" replace />;
     }
 

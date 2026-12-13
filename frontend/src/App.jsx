@@ -9,6 +9,7 @@ import toast, { Toaster } from "react-hot-toast";
 
 import { useDispatch, useSelector } from "react-redux";
 import { authActions } from "../store/auth.js";
+import ProtectedRoute from "./components/ProtectedRoutes.jsx";
 
 // Layouts
 import PublicLayout from "./layout/Public.jsx";
@@ -131,6 +132,7 @@ function App() {
 
 
         {/* Admin Routes */}
+        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboard />} />
             <Route path="job-seekers" element={<AdminJobSeeker />} />
@@ -138,9 +140,11 @@ function App() {
             <Route path="settings" element={<AdminSettings />} />
             <Route path="jobs" element={<Jobs />} />
           </Route>
+        </Route>
 
 
         {/* Employer Routes */}
+        <Route element={<ProtectedRoute allowedRoles={["employer"]} />}>
           <Route path="/employer" element={<EmployerLayout />}>
             <Route index element={<EmployerDashboard />} />
             <Route path="jobs" element={<JobList />} />
@@ -149,9 +153,11 @@ function App() {
             <Route path="settings" element={<EmployerSettings />} />
             <Route path="edit-job/:id" element={ <JobDetailsEditPage /> } />
           </Route>
+        </Route>
 
 
         {/* Job Seeker Routes */}
+        <Route element={<ProtectedRoute allowedRoles={["jobseeker"]} />}>
           <Route path="/job-seeker" element={<JobSeekerlayout />}>
             <Route index element={<JobSeekerdashboard />} />
             <Route path="applications" element={<JobSeekerApplication />} />
@@ -159,6 +165,7 @@ function App() {
             <Route path="settings" element={<SeekerSettings />} />
             <Route path="help" element={<SeekerHelp />} />
           </Route>
+        </Route>
 
       </Routes>
     </div>

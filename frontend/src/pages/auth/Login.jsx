@@ -22,7 +22,7 @@ const Login = () => {
                 withCredentials: true
             });
 
-            dispatch(authActions.login());
+            dispatch(authActions.login({ role: response.data.user }));
             //redirect to specific dashbaord
             switch (response.data.user) {
                 case "admin":

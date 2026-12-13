@@ -1,6 +1,7 @@
 import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import Job from "../models/job.model.js";
+import Payment from "../models/payment.model.js";
 
 export const createUser = async (req, res) => {
   try {
@@ -65,6 +66,7 @@ export const createUser = async (req, res) => {
   }
 };
 
+//create a job
 export const createJob = async (req, res) => {
 
   const { user } = req;
@@ -83,6 +85,16 @@ export const createJob = async (req, res) => {
       });
     }
 
+    // Validate deadline
+    const jobDeadline = new Date(deadline);
+
+    if (isNaN(jobDeadline.getTime()) || jobDeadline <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: "Job deadline must be a valid future date."
+      });
+    }
+
     const newJob = new Job({
       jobTitle,
       location,
@@ -90,7 +102,7 @@ export const createJob = async (req, res) => {
       jobDescription,
       jobRequirements,
       experience,
-      deadline,
+      deadline: jobDeadline,
       companyName: user.fullname,
       employer: user._id,
       paymentStatus: "unpaid",
@@ -98,6 +110,7 @@ export const createJob = async (req, res) => {
     });
 
     await newJob.save();
+
     return res.status(201).json({
       success: true,
       message: "Job created, but not published yet"
@@ -119,6 +132,27 @@ export const employerJobs = async (req, res) => {
     const jobs = await Job.find({
       employer: user._id
     });
+
+    const staleBefore = new Date(Date.now() - 15 * 60 * 1000);
+
+    for (const job of jobs) {
+      if (job.paymentStatus !== "pending") continue;
+
+      const latestPayment = await Payment.findOne({ jobId: job._id })
+        .sort({ createdAt: -1 });
+
+      if (latestPayment?.status === "failed") {
+        job.paymentStatus = "unpaid";
+        job.isPublished = false;
+        await job.save();
+      } else if (latestPayment?.status === "pending" &&
+        latestPayment.createdAt < staleBefore) {
+        job.paymentStatus = "unpaid";
+        job.isPublished = false;
+        await job.save();
+      }
+    }
+
     return res.status(200).json({
       success: true,
       jobs
@@ -141,10 +175,14 @@ export const dashboardData = async (req, res) => {
     const employerId = user._id;
     const jobData = await Job.countDocuments({ employer: employerId });
 
+    //active jobs
+    const activeJobs = await Job.countDocuments({ employer: employerId, isPublished: true });
+
     return res.status(200).json({
       success: true,
       allJobs: {
-        jobData
+        jobData,
+        activeJobs
       }
     });
   }

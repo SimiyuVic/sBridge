@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import axios from "axios";
 import toast from "react-hot-toast";
@@ -20,46 +20,143 @@ const JobList = () => {
 
     const [jobs, setJobs] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [initiatingPaymentJobIds, setInitiatingPaymentJobIds] = useState([]);
+    const [pollingPaymentJobIds, setPollingPaymentJobIds] = useState([]);
+    const paymentPollTimers = useRef({});
     const phoneNumber = userData?.phone;
-    //console.log(phone)
+
+    const fetchJobs = useCallback(async () => {
+        try {
+            const response = await axios.get(
+                `${backendLink}/api/v1/employer/fetch-jobs`,
+                { withCredentials: true }
+            );
+
+            setJobs(response.data.jobs);
+            return response.data.jobs;
+        }
+        catch (error) {
+            toast.error(
+                error.response?.data?.message || "Failed to fetch jobs"
+            );
+            return null;
+        }
+        finally {
+            setLoading(false);
+        }
+    }, [backendLink]);
 
     useEffect(() => {
-        const fetchJobs = async () => {
-            try {
-                const response = await axios.get(
-                    `${backendLink}/api/v1/employer/fetch-jobs`,
-                    { withCredentials: true }
+        fetchJobs();
+    }, [fetchJobs]);
+
+    useEffect(() => {
+        return () => {
+            Object.values(paymentPollTimers.current).forEach((timer) => clearTimeout(timer));
+        };
+    }, []);
+
+    const stopPaymentPolling = (jobId) => {
+        if (paymentPollTimers.current[jobId]) {
+            clearTimeout(paymentPollTimers.current[jobId]);
+            delete paymentPollTimers.current[jobId];
+        }
+        setPollingPaymentJobIds((current) =>
+            current.filter((pollingJobId) => pollingJobId !== jobId)
+        );
+    };
+
+    const pollPaymentStatus = (jobId) => {
+        let attempts = 0;
+        const maxAttempts = 20;
+
+        stopPaymentPolling(jobId);
+        setPollingPaymentJobIds((current) =>
+            current.includes(jobId) ? current : [...current, jobId]
+        );
+
+        const checkPaymentStatus = async () => {
+            attempts += 1;
+
+            const updatedJobs = await fetchJobs();
+            if (!updatedJobs) {
+                if (attempts < maxAttempts) {
+                    paymentPollTimers.current[jobId] = setTimeout(checkPaymentStatus, 3000);
+                } else {
+                    stopPaymentPolling(jobId);
+                    setJobs((currentJobs = []) =>
+                        currentJobs.map((job) =>
+                            job._id === jobId
+                                ? { ...job, paymentStatus: "unpaid" }
+                                : job
+                        )
+                    );
+                    toast.error("Payment status is taking longer than expected");
+                }
+                return;
+            }
+
+            const updatedJob = updatedJobs.find((job) => job._id === jobId);
+
+            if (updatedJob?.paymentStatus === "paid" || updatedJob?.isPublished) {
+                stopPaymentPolling(jobId);
+                toast.success("Payment successful. Job published!");
+            } else if (updatedJob?.paymentStatus === "unpaid" || attempts >= maxAttempts) {
+                stopPaymentPolling(jobId);
+                setJobs((currentJobs = []) =>
+                    currentJobs.map((job) =>
+                        job._id === jobId
+                            ? { ...job, paymentStatus: "unpaid" }
+                            : job
+                    )
                 );
 
-                setJobs(response.data.jobs);
-            }
-            catch (error) {
-                toast.error(
-                    error.response?.data?.message || "Failed to fetch jobs"
-                );
-            }
-            finally {
-                setLoading(false);
+                if (attempts < maxAttempts) {
+                    toast.error("Payment was not completed");
+                } else {
+                    toast.error("Payment status is taking longer than expected");
+                }
+            } else if (attempts < maxAttempts) {
+                paymentPollTimers.current[jobId] = setTimeout(checkPaymentStatus, 3000);
             }
         };
 
-        fetchJobs();
-    }, [backendLink]);
+        paymentPollTimers.current[jobId] = setTimeout(checkPaymentStatus, 3000);
+    };
 
     // Pay for a job
     const payJob = async (jobId) => {
 
+        if (!phoneNumber) {
+            toast.error("Phone number is missing from your account");
+            return;
+        }
+
         const paymentDetails = { jobId, phoneNumber };
 
         try {
-            const response = await axios.post(`${backendLink}/api/v1/mpesa/stk-push`, paymentDetails, {
+            setInitiatingPaymentJobIds((current) => [...current, jobId]);
+            await axios.post(`${backendLink}/api/v1/mpesa/stk-push`, paymentDetails, {
                 withCredentials: true
             });
 
-            toast.success(response?.data.message);
+            setJobs((currentJobs = []) =>
+                currentJobs.map((job) =>
+                    job._id === jobId
+                        ? { ...job, paymentStatus: "pending" }
+                        : job
+                )
+            );
+
+            toast.success("Initiated STK push. Check your phone");
+            pollPaymentStatus(jobId);
 
         } catch (error) {
-            toast.error("Something went wrong");
+            toast.error(error.response?.data?.message || "Could not initiate STK push");
+        } finally {
+            setInitiatingPaymentJobIds((current) =>
+                current.filter((initiatingJobId) => initiatingJobId !== jobId)
+            );
         }
     };
 
@@ -227,6 +324,19 @@ const JobList = () => {
                                                         <FaCheckCircle className="me-1" />
                                                         Published
                                                     </span>
+                                                ) : pollingPaymentJobIds.includes(job._id) ? (
+                                                    <span className="badge bg-info bg-opacity-10 text-info px-3 py-2">
+                                                        <span
+                                                            className="spinner-border spinner-border-sm me-1"
+                                                            role="status"
+                                                            aria-hidden="true"
+                                                        ></span>
+                                                        Awaiting Payment
+                                                    </span>
+                                                ) : job.paymentStatus === "pending" ? (
+                                                    <span className="badge bg-warning bg-opacity-10 text-warning px-3 py-2">
+                                                        Pending Payment
+                                                    </span>
                                                 ) : (
                                                     <span className="badge bg-warning bg-opacity-10 text-warning px-3 py-2">
                                                         Pending Payment
@@ -261,12 +371,34 @@ const JobList = () => {
 
                                             <Link
                                                 className="btn btn-primary"
+                                                aria-disabled={
+                                                    initiatingPaymentJobIds.includes(job._id) ||
+                                                    pollingPaymentJobIds.includes(job._id)
+                                                }
+                                                onClick={(event) => {
+                                                    if (
+                                                        initiatingPaymentJobIds.includes(job._id) ||
+                                                        pollingPaymentJobIds.includes(job._id)
+                                                    ) {
+                                                        event.preventDefault();
+                                                    }
+                                                }}
+                                                style={
+                                                    initiatingPaymentJobIds.includes(job._id) ||
+                                                    pollingPaymentJobIds.includes(job._id)
+                                                        ? { pointerEvents: "none", opacity: "0.65" }
+                                                        : undefined
+                                                }
                                                 to={`/employer/edit-job/${job._id}`}
                                             >
                                                 View Job
                                             </Link>
                                             <button
                                                 className="btn btn-danger ms-2"
+                                                disabled={
+                                                    initiatingPaymentJobIds.includes(job._id) ||
+                                                    pollingPaymentJobIds.includes(job._id)
+                                                }
                                                 onClick={
                                                     () => {
                                                         const confirmDelete = window.confirm(
@@ -294,6 +426,10 @@ const JobList = () => {
                                                     <>
                                                         <button
                                                             className="btn btn-primary px-4 py-2 fw-semibold"
+                                                            disabled={
+                                                                initiatingPaymentJobIds.includes(job._id) ||
+                                                                pollingPaymentJobIds.includes(job._id)
+                                                            }
                                                             onClick={
                                                                 () => {
                                                                     {
@@ -308,9 +444,31 @@ const JobList = () => {
                                                                 }
                                                             }
                                                         >
-                                                            <FaMoneyBillWave className="me-2" />
-                                                            Pay & Publish
-                                                            <FaArrowRight className="ms-2" />
+                                                            {initiatingPaymentJobIds.includes(job._id) ? (
+                                                                <>
+                                                                    <span
+                                                                        className="spinner-border spinner-border-sm me-2"
+                                                                        role="status"
+                                                                        aria-hidden="true"
+                                                                    ></span>
+                                                                    Initiating STK Push...
+                                                                </>
+                                                            ) : pollingPaymentJobIds.includes(job._id) ? (
+                                                                <>
+                                                                    <span
+                                                                        className="spinner-border spinner-border-sm me-2"
+                                                                        role="status"
+                                                                        aria-hidden="true"
+                                                                    ></span>
+                                                                    Waiting for Payment...
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <FaMoneyBillWave className="me-2" />
+                                                                    Pay & Publish
+                                                                    <FaArrowRight className="ms-2" />
+                                                                </>
+                                                            )}
                                                         </button>
 
                                                         <small className="text-muted">
