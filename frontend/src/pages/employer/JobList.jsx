@@ -11,7 +11,7 @@ import {
     FaMoneyBillWave,
     FaArrowRight
 } from "react-icons/fa";
-import { Link } from "react-router-dom";
+import { Link } from "react-router-dom"
 
 const JobList = () => {
 
@@ -20,6 +20,8 @@ const JobList = () => {
 
     const [jobs, setJobs] = useState(null);
     const [loading, setLoading] = useState(true);
+    const phoneNumber = userData?.phone;
+    //console.log(phone)
 
     useEffect(() => {
         const fetchJobs = async () => {
@@ -44,42 +46,40 @@ const JobList = () => {
         fetchJobs();
     }, [backendLink]);
 
-    //delete job
-
-    const deleteJob = async (jobId) => {
-        try {
-            const response = await axios.delete(
-                `${backendLink}/api/v1/employer/delete-job/${jobId}`,
-                { withCredentials: true }
-            );
-
-            if (response.data.success) {
-                toast.success(response.data.message);
-
-                // Remove the deleted job from the UI
-                setJobs((prevJobs) =>
-                    prevJobs.filter((job) => job._id !== jobId)
-                );
-            }
-
-        } catch (error) {
-            toast.error(
-                error.response?.data?.message || "Failed to delete job"
-            );
-        }
-    };
-
-
     // Pay for a job
     const payJob = async (jobId) => {
+
+        const paymentDetails = { jobId, phoneNumber };
+
         try {
-            console.log("Job ID:", jobId);
-            console.log("Employer Phone:", userData?.phone);
+            const response = await axios.post(`${backendLink}/api/v1/mpesa/stk-push`, paymentDetails, {
+                withCredentials: true
+            });
+
+            toast.success(response?.data.message);
 
         } catch (error) {
             toast.error("Something went wrong");
         }
     };
+
+    //delete job
+    const deleteJob = async (jobId) => {
+        try {
+            const response = await axios.delete(`${backendLink}/api/v1/employer/delete-job/${jobId}`, {
+                withCredentials: true
+            });
+
+            if (response.data.success) {
+                toast.success(response?.data.message);
+
+                // Remove the deleted job from UI
+                setJobs((prevJobs = []) => prevJobs.filter((job) => job._id !== jobId));
+            }
+        } catch (error) {
+            toast.error(error.response?.data.message || "Failed to delete job");
+        }
+    }
 
     const publishedJobs = jobs?.filter(
         (job) => job.paymentStatus === "paid"
@@ -206,6 +206,7 @@ const JobList = () => {
                     {jobs?.map((job) => (
 
                         <div className="col-12" key={job._id}>
+
                             <div className="card border-0 shadow-sm rounded-3">
 
                                 <div className="card-body p-4">
@@ -259,17 +260,24 @@ const JobList = () => {
                                             </p>
 
                                             <Link
-                                                className="btn btn-warning"
-                                                style={{
-                                                    textDecoration: "none"
-                                                }}
-                                                to={`/employer/edit/${job._id}`}
+                                                className="btn btn-primary"
+                                                to={`/employer/edit-job/${job._id}`}
                                             >
                                                 View Job
                                             </Link>
                                             <button
                                                 className="btn btn-danger ms-2"
-                                                onClick={() => deleteJob(job._id)}
+                                                onClick={
+                                                    () => {
+                                                        const confirmDelete = window.confirm(
+                                                            "Are you sure you want to delete this job? This action cannot be undone"
+                                                        );
+
+                                                        if (confirmDelete) {
+                                                            deleteJob(job._id)
+                                                        }
+                                                    }
+                                                }
                                             >
                                                 Delete Job
                                             </button>
@@ -281,12 +289,24 @@ const JobList = () => {
 
                                             <div className="d-flex flex-column align-items-lg-end gap-2">
 
-                                                {job.paymentStatus === "unpaid" ? (
+                                                {job.paymentStatus === "unpaid" || job.paymentStatus === "pending" ? (
 
                                                     <>
                                                         <button
                                                             className="btn btn-primary px-4 py-2 fw-semibold"
-                                                            onClick={() => payJob(job._id)}
+                                                            onClick={
+                                                                () => {
+                                                                    {
+                                                                        const confirmPaymentt = window.confirm(
+                                                                            "Do you wish to pay for this Job?"
+                                                                        );
+
+                                                                        if (confirmPaymentt) {
+                                                                            payJob(job._id)
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
                                                         >
                                                             <FaMoneyBillWave className="me-2" />
                                                             Pay & Publish

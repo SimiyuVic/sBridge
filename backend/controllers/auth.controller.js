@@ -210,5 +210,35 @@ export const jobDetails = async(req, res)=>{
       message: "Something went wrong"
     });
   }
-}
+};
+
+//published jobs
+export const fetchPublishedJobs = async (req, res) => {
+    try {
+
+        const jobs = await Job.find({
+            paymentStatus: "paid",
+            isPublished: true,
+            deadline: { $gt: new Date() }
+        })
+        .select(
+            "jobTitle companyName location employmentType jobDescription jobRequirements experience deadline"
+        )
+        .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            count: jobs.length,
+            jobs
+        });
+
+    } catch (error) {
+
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+
+    }
+};
 

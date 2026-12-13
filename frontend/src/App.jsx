@@ -83,7 +83,7 @@ function App() {
         dispatch(authActions.logout());
 
         console.log(
-          error.response?.data?.message || error.message
+          //error.response?.data?.message || error.message
         );
 
       } finally {
@@ -147,7 +147,7 @@ function App() {
             <Route path="applicants" element={<Applicants />} />
             <Route path="post-job" element={<JobPost />} />
             <Route path="settings" element={<EmployerSettings />} />
-            <Route path="edit/:id" element={ <JobDetailsEditPage /> } />
+            <Route path="edit-job/:id" element={ <JobDetailsEditPage /> } />
           </Route>
 
 

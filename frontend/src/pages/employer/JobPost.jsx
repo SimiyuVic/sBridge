@@ -93,7 +93,7 @@ const JobPost = () => {
                         <label className="form-label">Job Description</label>
                         <textarea
                             className="form-control"
-                            rows="4"
+                            rows="8"
                             placeholder="Describe the role and responsibilities..."
                             value={jobDescription}
                             onChange={(e) => setDecription(e.target.value)}
@@ -104,7 +104,7 @@ const JobPost = () => {
                         <label className="form-label">Requirements</label>
                         <textarea
                             className="form-control"
-                            rows="4"
+                            rows="8"
                             placeholder="List the required skills and qualifications..."
                             value={jobRequirements}
                             onChange={(e) => setRequirements(e.target.value)}
