@@ -1,10 +1,11 @@
 import nodemailer from "nodemailer";
 
-const getTransport = () => {
+const getTransport = (portOverride) => {
   const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = Number(process.env.SMTP_PORT || 587);
+  const port = Number(portOverride || process.env.SMTP_PORT || 587);
   const user = process.env.SMTP_USER;
   const pass = String(process.env.SMTP_PASS || "").replace(/\s+/g, "");
+  const connectionTimeout = Number(process.env.SMTP_CONNECTION_TIMEOUT || 15000);
 
   if (!user || !pass) {
     throw new Error("SMTP_USER and SMTP_PASS environment variables are missing");
@@ -14,22 +15,43 @@ const getTransport = () => {
     host,
     port,
     secure: port === 465,
+    requireTLS: port === 587,
     auth: {
       user,
       pass
-    }
+    },
+    connectionTimeout,
+    greetingTimeout: connectionTimeout,
+    socketTimeout: connectionTimeout
   });
 };
 
 const sendMail = async ({ to, subject, html }) => {
-  const transport = getTransport();
-
-  await transport.sendMail({
+  const delivery = {
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
     to,
     subject,
     html
-  });
+  };
+
+  try {
+    await getTransport().sendMail(delivery);
+  } catch (error) {
+    const isConnectionFailure = ["ETIMEDOUT", "ECONNECTION", "ECONNRESET"].includes(error.code);
+    const primaryPort = Number(process.env.SMTP_PORT || 587);
+    const alternatePort = primaryPort === 465 ? 587 : 465;
+
+    if (!isConnectionFailure) {
+      throw error;
+    }
+
+    try {
+      await getTransport(alternatePort).sendMail(delivery);
+    } catch (fallbackError) {
+      fallbackError.message = `${error.message}; fallback SMTP port ${alternatePort} also failed: ${fallbackError.message}`;
+      throw fallbackError;
+    }
+  }
 };
 
 export const sendVerificationEmail = async ({ email, fullname, token }) => {
