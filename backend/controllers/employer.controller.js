@@ -2,6 +2,12 @@ import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import Job from "../models/job.model.js";
 import Payment from "../models/payment.model.js";
+import Application from "../models/applications.model.js";
+import crypto from "crypto";
+import {
+  sendVerificationEmail,
+  sendApplicationStatusEmail
+} from "../services/mail.service.js";
 
 export const createUser = async (req, res) => {
   try {
@@ -51,11 +57,30 @@ export const createUser = async (req, res) => {
       role: "employer",
     });
 
+    const verificationToken = crypto.randomBytes(32).toString("hex");
+    newEmployer.emailVerificationTokenHash = crypto
+      .createHash("sha256")
+      .update(verificationToken)
+      .digest("hex");
+    newEmployer.emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    newEmployer.isEmailVerified = false;
+
     await newEmployer.save();
+
+    try {
+      await sendVerificationEmail({
+        email: normalizedEmail,
+        fullname: newEmployer.fullname,
+        token: verificationToken
+      });
+    } catch (mailError) {
+      console.error("Verification email failed:", mailError.message);
+    }
 
     return res.status(201).json({
       success: true,
-      message: `Company with name ${fullname} created`,
+      message: "Account created. Please verify your email before logging in.",
+      requiresEmailVerification: true
     });
   } catch (error) {
     console.log(error);
@@ -177,12 +202,14 @@ export const dashboardData = async (req, res) => {
 
     //active jobs
     const activeJobs = await Job.countDocuments({ employer: employerId, isPublished: true });
+    const applicantCount = await Application.countDocuments({ employer: employerId });
 
     return res.status(200).json({
       success: true,
       allJobs: {
         jobData,
-        activeJobs
+        activeJobs,
+        applicantCount
       }
     });
   }
@@ -296,3 +323,135 @@ export const deleteJob = async (req, res) => {
     });
   }
 }
+
+// Get every applicant for jobs owned by the logged-in employer
+export const getJobApplicants = async (req, res) => {
+  try {
+    const applications = await Application.find({
+      employer: req.user._id
+    })
+      .populate({
+        path: "applicant",
+        select: "fullname email phone location"
+      })
+      .populate({
+        path: "job",
+        select: "jobTitle location employmentType deadline"
+      })
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: applications.length,
+      applications
+    });
+  } catch (error) {
+    console.error("Fetch applicants failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not load applicants"
+    });
+  }
+};
+
+export const getApplicantProfile = async (req, res) => {
+  try {
+    const applicantId = req.params.applicantId;
+
+    const application = await Application.findOne({
+      applicant: applicantId,
+      employer: req.user._id
+    });
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "This applicant has not applied to one of your jobs"
+      });
+    }
+
+    const profile = await User.findById(applicantId).select(
+      "fullname email phone location avatar role bio skills projects"
+    );
+
+    if (!profile || profile.role !== "jobseeker") {
+      return res.status(404).json({
+        success: false,
+        message: "Applicant profile not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      profile
+    });
+  } catch (error) {
+    console.error("Fetch applicant profile failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not load the applicant profile"
+    });
+  }
+};
+
+export const updateApplicationStatus = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+    const { status } = req.body;
+    const allowedStatuses = ["pending", "reviewed", "shortlisted", "rejected", "accepted"];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid application status"
+      });
+    }
+
+    const application = await Application.findOne({
+      _id: applicationId,
+      employer: req.user._id
+    }).populate("applicant", "fullname email")
+      .populate("job", "jobTitle");
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "Application not found"
+      });
+    }
+
+    if (application.status !== status) {
+      application.status = status;
+      application.statusHistory.push({
+        status,
+        changedAt: new Date()
+      });
+    }
+    await application.save();
+
+    if (application.applicant?.email && application.job?.jobTitle) {
+      try {
+        await sendApplicationStatusEmail({
+          email: application.applicant.email,
+          fullname: application.applicant.fullname,
+          jobTitle: application.job.jobTitle,
+          status
+        });
+      } catch (mailError) {
+        console.error("Application status email failed:", mailError.message);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Application marked as ${status}`,
+      application
+    });
+  } catch (error) {
+    console.error("Update application status failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not update the application status"
+    });
+  }
+};

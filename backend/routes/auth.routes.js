@@ -5,7 +5,12 @@ import {
     getUserData,
     jobDetails,
     loginUser,
-    logoutUser
+    logoutUser,
+    changePassword,
+    verifyEmail,
+    resendEmailVerification,
+    forgotPassword,
+    resetPassword
 } from "../controllers/auth.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import upload from "../middleware/image.middleware.js";
@@ -21,6 +26,13 @@ router.get("/user-details",
     authMiddleware.verifyToken,
     getUserData);
 router.post("/logout", logoutUser);
+router.patch("/change-password",
+    authMiddleware.verifyToken,
+    changePassword);
+router.get("/verify-email/:token", verifyEmail);
+router.post("/resend-verification", resendEmailVerification);
+router.post("/forgot-password", forgotPassword);
+router.post("/reset-password/:token", resetPassword);
 //change avatar
 router.patch("/change-avatar", 
     authMiddleware.verifyToken,

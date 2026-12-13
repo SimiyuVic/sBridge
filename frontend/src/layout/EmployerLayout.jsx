@@ -3,7 +3,7 @@ import DashboardNavBar from "../components/DashboardNavBar";
 import SideBar from "../components/SideBar";
 import { Outlet } from "react-router-dom";
 import { AiOutlineDashboard } from "react-icons/ai";
-import { FaUsers, FaCog } from "react-icons/fa";
+import { FaUsers, FaCog, FaComment } from "react-icons/fa";
 import { MdWork, MdPostAdd } from "react-icons/md";
 
 

@@ -22,6 +22,20 @@ const applicationSchema = new mongoose.Schema(
       type: String,
       enum: ["pending", "reviewed", "shortlisted", "rejected", "accepted"],
       default: "pending"
+    },
+    statusHistory: {
+      type: [{
+        status: {
+          type: String,
+          enum: ["pending", "reviewed", "shortlisted", "rejected", "accepted"],
+          required: true
+        },
+        changedAt: {
+          type: Date,
+          default: Date.now
+        }
+      }],
+      default: []
     }
   },
   {

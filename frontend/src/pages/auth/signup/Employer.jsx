@@ -10,11 +10,13 @@ const EmployerSignup = () => {
     const [phone, setPhone] = useState("");
     const [location, setLocation] = useState("");
     const [password, setPassword] = useState("");
+    const [loading, setLoading] = useState(false);
     const redirect = useNavigate();
     const backendLink = useSelector((state) => state.prod.link);
 
     const registerEmployer = async (e) => {
         e.preventDefault();
+        setLoading(true);
         try {
             const employerData = { fullname, email, phone, location, password };
 
@@ -35,7 +37,9 @@ const EmployerSignup = () => {
 
         }
         catch (error) {
-            toast.error(error.response.data.message);
+            toast.error(error.response?.data?.message || "Could not create your account");
+        } finally {
+            setLoading(false);
         }
     }
 
@@ -181,8 +185,14 @@ const EmployerSignup = () => {
                                     <button
                                         type="submit"
                                         className="btn btn-primary w-100"
+                                        disabled={loading}
                                     >
-                                        Create Employer Account
+                                        {loading ? (
+                                            <>
+                                                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                                Creating account...
+                                            </>
+                                        ) : "Create Employer Account"}
                                     </button>
 
                                     <div className="text-center mt-4">

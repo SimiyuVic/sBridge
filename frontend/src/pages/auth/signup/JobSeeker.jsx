@@ -11,11 +11,13 @@ const JobSeeker = () => {
     const [email, setEmail] = useState("");
     const [phone, setPhone] = useState("");
     const [password, setPassword] = useState("");
+    const [loading, setLoading] = useState(false);
     const redirect = useNavigate();
     const backendLink = useSelector((state) => state.prod.link);
 
     const registerJobSeeker = async(e)=>{
         e.preventDefault();
+        setLoading(true);
         try
         {
             const userData = { fullname, email, phone, password };
@@ -29,7 +31,9 @@ const JobSeeker = () => {
         }
         catch(error)
         {
-            toast.error(error.response.data.message);
+            toast.error(error.response?.data?.message || "Could not create your account");
+        } finally {
+            setLoading(false);
         }
     }
 
@@ -155,8 +159,14 @@ const JobSeeker = () => {
                                     <button
                                         type="submit"
                                         className="btn btn-primary w-100"
+                                        disabled={loading}
                                     >
-                                        Create Account
+                                        {loading ? (
+                                            <>
+                                                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                                Creating account...
+                                            </>
+                                        ) : "Create Account"}
                                     </button>
 
                                     <div className="text-center mt-4">

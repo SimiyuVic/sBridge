@@ -4,10 +4,14 @@ import {
     createUser,
     dashboardData,
     deleteJob,
+    getApplicantProfile,
+    getJobApplicants,
+    updateApplicationStatus,
     employerJobs,
     updateJob
 } from "../controllers/employer.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
+import { getMessages, sendMessage } from "../controllers/message.controller.js";
 
 const router = express.Router();
 
@@ -42,5 +46,30 @@ router.delete("/delete-job/:id",
     authMiddleware.verifyToken,
     authMiddleware.authorizeRole("employer"),
     deleteJob);
+
+router.get("/applicants",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("employer"),
+    getJobApplicants);
+
+router.get("/applicant/:applicantId/profile",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("employer"),
+    getApplicantProfile);
+
+router.get("/messages/:applicationId",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("employer"),
+    getMessages);
+
+router.post("/messages/:applicationId",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("employer"),
+    sendMessage);
+
+router.patch("/applications/:applicationId/status",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("employer"),
+    updateApplicationStatus);
 
 export default router;

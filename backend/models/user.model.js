@@ -25,6 +25,12 @@ const userSchema = new mongoose.Schema({
     avatar: {
         type: String
     },
+    bio: {
+        type: String,
+        trim: true,
+        maxlength: 1500,
+        default: ""
+    },
     password: {
         type: String,
         required: true,
@@ -35,6 +41,63 @@ const userSchema = new mongoose.Schema({
         type: String,
         enum: ["admin", "employer", "jobseeker"],
         default: "jobseeker"
+    },
+    isEmailVerified: {
+        type: Boolean,
+        default: false
+    },
+    emailVerificationTokenHash: {
+        type: String,
+        select: false
+    },
+    emailVerificationExpires: {
+        type: Date,
+        select: false
+    },
+    passwordResetTokenHash: {
+        type: String,
+        select: false
+    },
+    passwordResetExpires: {
+        type: Date,
+        select: false
+    },
+    skills: {
+        type: [{
+            name: {
+                type: String,
+                required: true,
+                trim: true,
+                maxlength: 100
+            }
+        }],
+        default: []
+    },
+    projects: {
+        type: [{
+            title: {
+                type: String,
+                required: true,
+                trim: true,
+                maxlength: 150
+            },
+            description: {
+                type: String,
+                trim: true,
+                maxlength: 5000,
+                default: ""
+            },
+            technologies: {
+                type: [String],
+                default: []
+            },
+            link: {
+                type: String,
+                trim: true,
+                default: ""
+            }
+        }],
+        default: []
     }
 }, { timestamps: true });
 

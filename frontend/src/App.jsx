@@ -24,6 +24,9 @@ import AllJobs from "./pages/AllJobs";
 import About from "./pages/AboutUs";
 import Contact from "./pages/ContactUs";
 import JobDetails from "./pages/JobDetails";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
+import VerifyEmail from "./pages/auth/VerifyEmail";
 
 // Authentication Pages
 import Login from "./pages/auth/Login";
@@ -51,6 +54,7 @@ import JobSeekerApplication from "./pages/jobseeker/Applications.jsx";
 import SeekerHelp from "./pages/jobseeker/Help.jsx";
 import SeekerSettings from "./pages/jobseeker/Settings.jsx";
 import Skills from "./pages/jobseeker/Skills.jsx";
+import Messages from "./pages/Messages.jsx";
 import JobDetailsEditPage from "./pages/employer/JobDetails.jsx";
 
 
@@ -128,6 +132,9 @@ function App() {
           <Route path="/signup" element={<SignUp />} />
           <Route path="/job-seekers" element={<JobSeeker />} />
           <Route path="/employers" element={<EmployerSignup />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
+          <Route path="/verify-email/:token" element={<VerifyEmail />} />
         </Route>
 
 
@@ -149,6 +156,7 @@ function App() {
             <Route index element={<EmployerDashboard />} />
             <Route path="jobs" element={<JobList />} />
             <Route path="applicants" element={<Applicants />} />
+            <Route path="messages/:applicationId" element={<Messages />} />
             <Route path="post-job" element={<JobPost />} />
             <Route path="settings" element={<EmployerSettings />} />
             <Route path="edit-job/:id" element={ <JobDetailsEditPage /> } />
@@ -161,6 +169,7 @@ function App() {
           <Route path="/job-seeker" element={<JobSeekerlayout />}>
             <Route index element={<JobSeekerdashboard />} />
             <Route path="applications" element={<JobSeekerApplication />} />
+            <Route path="messages/:applicationId" element={<Messages />} />
             <Route path="skills" element={<Skills />} />
             <Route path="settings" element={<SeekerSettings />} />
             <Route path="help" element={<SeekerHelp />} />

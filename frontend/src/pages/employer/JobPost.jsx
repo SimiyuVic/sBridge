@@ -137,26 +137,19 @@ const JobPost = () => {
                         />
                     </div>
 
-                    {
-                        !loading ? (
-                            <button
-                                type="submit"
-                                className="btn text-white px-4"
-                                style={{ backgroundColor: "#3368A0" }}
-                            >
-                                Publish Job
-                            </button>
-                        ) : (
-                            <button
-                                type="submit"
-                                dsiabled
-                                className="btn text-white px-4"
-                                style={{ backgroundColor: "#d0e418" }}
-                            >
-                                Publishing Job  . . .
-                            </button>
-                        )
-                    }
+                    <button
+                        type="submit"
+                        className="btn text-white px-4"
+                        style={{ backgroundColor: "#3368A0" }}
+                        disabled={loading}
+                    >
+                        {loading ? (
+                            <>
+                                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                Publishing Job...
+                            </>
+                        ) : "Publish Job"}
+                    </button>
                 </div>
             </form>
         </div>

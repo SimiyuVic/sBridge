@@ -10,21 +10,25 @@ const Login = () => {
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [requiresVerification, setRequiresVerification] = useState(false);
+    const [resendingVerification, setResendingVerification] = useState(false);
     const redirect = useNavigate();
     const backendLink = useSelector((state) => state.prod.link);
     const dispatch = useDispatch();
 
     const userLogin = async (e) => {
         e.preventDefault();
+        setLoading(true);
         try {
             const userData = { email, password };
             const response = await axios.post(`${backendLink}/api/v1/auth/login`, userData, {
                 withCredentials: true
             });
 
-            dispatch(authActions.login({ role: response.data.user }));
+            dispatch(authActions.login(response.data.user));
             //redirect to specific dashbaord
-            switch (response.data.user) {
+            switch (response.data.user.role) {
                 case "admin":
                     redirect("/admin");
                     break;
@@ -41,7 +45,10 @@ const Login = () => {
             //console.log(response.data.user);
             toast.success(response.data.message);
         } catch (error) {
-            toast.error(error.response.data.message);
+            setRequiresVerification(error.response?.status === 403);
+            toast.error(error.response?.data?.message || "Could not log you in");
+        } finally {
+            setLoading(false);
         }
     }
 
@@ -120,9 +127,45 @@ const Login = () => {
                                     <button
                                         type="submit"
                                         className="btn btn-primary w-100"
+                                        disabled={loading}
                                     >
-                                        Login
+                                        {loading ? (
+                                            <>
+                                                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                                Logging in...
+                                            </>
+                                        ) : "Login"}
                                     </button>
+
+                                    {requiresVerification && (
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline-primary w-100 mt-2"
+                                            disabled={resendingVerification}
+                                            onClick={async () => {
+                                                try {
+                                                    setResendingVerification(true);
+                                                    const response = await axios.post(
+                                                        `${backendLink}/api/v1/auth/resend-verification`,
+                                                        { email },
+                                                        { withCredentials: true }
+                                                    );
+                                                    toast.success(response.data.message);
+                                                } catch (error) {
+                                                    toast.error(error.response?.data?.message || "Could not resend verification email");
+                                                } finally {
+                                                    setResendingVerification(false);
+                                                }
+                                            }}
+                                        >
+                                            {resendingVerification ? (
+                                                <>
+                                                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                                    Resending...
+                                                </>
+                                            ) : "Resend verification email"}
+                                        </button>
+                                    )}
 
                                     <div className="text-center mt-4">
                                         <span className="text-muted">

@@ -2,10 +2,13 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
+import { FaDownload } from "react-icons/fa";
+import { jsPDF } from "jspdf";
 
 const AdminDashboard = () => {
 
     const [datas, setData] = useState([]);
+    const [generatingReport, setGeneratingReport] = useState(false);
     const backendLink = useSelector((state) => state.prod.link);
 
     useEffect(() => {
@@ -25,6 +28,106 @@ const AdminDashboard = () => {
         }
         fetchData();
     }, [backendLink])
+
+    const generateReport = async () => {
+        try {
+            setGeneratingReport(true);
+            const [dashboardResponse, usersResponse] = await Promise.all([
+                axios.get(`${backendLink}/api/v1/admin/dashboard`, {
+                    withCredentials: true
+                }),
+                axios.get(`${backendLink}/api/v1/admin/all-users`, {
+                    withCredentials: true
+                })
+            ]);
+
+            const summary = dashboardResponse.data;
+            const { employers = [], jobSeeker = [] } =
+                usersResponse.data.allUsers || {};
+
+            const pdf = new jsPDF();
+            let y = 18;
+
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(18);
+            pdf.text("SkillBridge Admin Report", 14, y);
+            y += 10;
+
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(10);
+            pdf.text(`Generated: ${new Date().toLocaleString()}`, 14, y);
+            y += 12;
+
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(12);
+            pdf.text("Platform Summary", 14, y);
+            y += 8;
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(10);
+            pdf.text(`Posted jobs: ${summary.jobData ?? 0}`, 14, y);
+            y += 6;
+            pdf.text(`Employers: ${summary.employerData ?? employers.length}`, 14, y);
+            y += 6;
+            pdf.text(`Job seekers: ${summary.userData ?? jobSeeker.length}`, 14, y);
+            y += 12;
+
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(12);
+            pdf.text("Registered Employers", 14, y);
+            y += 8;
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(9);
+
+            if (!employers.length) {
+                pdf.text("No employers registered.", 14, y);
+                y += 10;
+            } else {
+                employers.forEach((employer, index) => {
+                    if (y > 270) {
+                        pdf.addPage();
+                        y = 18;
+                    }
+                    pdf.text(
+                        `${index + 1}. ${employer.fullname || "Unknown"} - ${employer.email || "-"}`,
+                        14,
+                        y
+                    );
+                    y += 7;
+                });
+            }
+
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(12);
+            pdf.text("Registered Job Seekers", 14, y);
+            y += 8;
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(9);
+
+            if (!jobSeeker.length) {
+                pdf.text("No job seekers registered.", 14, y);
+            } else {
+                jobSeeker.forEach((seeker, index) => {
+                    if (y > 270) {
+                        pdf.addPage();
+                        y = 18;
+                    }
+                    pdf.text(
+                        `${index + 1}. ${seeker.fullname || "Unknown"} - ${seeker.email || "-"}`,
+                        14,
+                        y
+                    );
+                    y += 7;
+                });
+            }
+
+            pdf.save(`skillbridge-admin-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+            toast.success("Admin report downloaded");
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Could not generate the admin report");
+        } finally {
+            setGeneratingReport(false);
+        }
+    };
 
     return (
         <div className="p-3">
@@ -79,12 +182,32 @@ const AdminDashboard = () => {
                 </div>
             </div>
 
-            <div className="border rounded-3 p-3">
-                <h5 className="fw-semibold mb-3">Quick Overview</h5>
-                <p className="text-muted mb-0">
-                    Manage posted jobs, review registered employers, monitor
-                    job seekers, and keep your platform running smoothly.
-                </p>
+            <div className="border rounded-3 p-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h5 className="fw-semibold mb-2">Quick Overview</h5>
+                    <p className="text-muted mb-0">
+                        Manage posted jobs, review registered employers, monitor
+                        job seekers, and keep your platform running smoothly.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    className="btn btn-outline-primary"
+                    onClick={generateReport}
+                    disabled={generatingReport}
+                >
+                    {generatingReport ? (
+                        <>
+                            <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                            Generating PDF...
+                        </>
+                    ) : (
+                        <>
+                            <FaDownload className="me-2" />
+                            Download PDF report
+                        </>
+                    )}
+                </button>
             </div>
         </div>
     );
