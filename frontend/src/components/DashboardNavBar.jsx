@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
+import NotificationBell from "./NotificationBell.jsx";
 
 const DashboardNavBar = () => {
 
@@ -67,7 +68,8 @@ const DashboardNavBar = () => {
                         Home Page
                     </Link>
                 </div>
-                <div>
+                <div className="d-flex align-items-center gap-2">
+                    <NotificationBell />
                     <button
                     onClick={logoutUser}
                         className="btn"

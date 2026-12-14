@@ -7,6 +7,9 @@ import {
   sendVerificationEmail,
   sendApplicationReceivedEmail
 } from "../services/mail.service.js";
+import { createNotification } from "./notification.controller.js";
+import { cloudinary } from "../utils/cloudinary.js";
+import { writeAudit } from "../services/security.service.js";
 
 export const createJobSeeker = async (req, res) => {
   try {
@@ -66,6 +69,19 @@ export const createJobSeeker = async (req, res) => {
     await newJobSeeker.save();
 
     try {
+      const admins = await User.find({ role: "admin" }).select("_id");
+      await Promise.all(admins.map((admin) => createNotification({
+        recipient: admin._id,
+        type: "account_created",
+        title: "New job seeker registered",
+        message: `${newJobSeeker.fullname} created a job seeker account.`,
+        link: "/admin/job-seekers"
+      })));
+    } catch (notificationError) {
+      console.error("Account notification failed:", notificationError.message);
+    }
+
+    try {
       await sendVerificationEmail({
         email: normalizedEmail,
         fullname: newJobSeeker.fullname,
@@ -110,6 +126,32 @@ export const fetchAllJobs = async (req, res) => {
     });
   }
 };
+
+const uploadApplicationCv = (file) =>
+  new Promise((resolve, reject) => {
+    const originalName = String(file.originalname || "cv.pdf").slice(0, 255);
+
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: "applicationCVs",
+        resource_type: "image",
+        format: "pdf",
+        public_id: `${Date.now()}-${originalName.replace(/\.pdf$/i, "").replace(/[^a-z0-9_-]+/gi, "-")}`,
+        overwrite: false
+      },
+      (error, result) => {
+        if (error) return reject(error);
+        resolve({
+          url: result.secure_url,
+          publicId: result.public_id,
+          originalName,
+          uploadedAt: new Date()
+        });
+      }
+    );
+
+    stream.end(file.buffer);
+  });
 
 // Apply for a published job
 export const ApplyJob = async (req, res) => {
@@ -162,12 +204,106 @@ export const ApplyJob = async (req, res) => {
       });
     }
 
+    const coverLetter = String(req.body.coverLetter || "").trim();
+    if (coverLetter.length < 50) {
+      return res.status(400).json({
+        success: false,
+        message: "Cover letter must be at least 50 characters"
+      });
+    }
+    if (coverLetter.length > 5000) {
+      return res.status(400).json({
+        success: false,
+        message: "Cover letter must be 5000 characters or fewer"
+      });
+    }
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "A PDF CV is required"
+      });
+    }
+    if (req.file.buffer.subarray(0, 4).toString("ascii") !== "%PDF") {
+      return res.status(400).json({
+        success: false,
+        message: "The uploaded CV must contain a valid PDF"
+      });
+    }
+
+    let cv;
+    try {
+      cv = await uploadApplicationCv(req.file);
+    } catch (uploadError) {
+      console.error("CV upload failed:", uploadError.message);
+      return res.status(502).json({
+        success: false,
+        message: "Could not upload the CV"
+      });
+    }
+
+    let preApplicationInsight;
+    try {
+      const rawInsight = JSON.parse(String(req.body.preApplicationInsight || "{}"));
+      if (rawInsight && typeof rawInsight === "object") {
+        preApplicationInsight = {
+          qualificationScore: Math.min(100, Math.max(0, Number(rawInsight.qualificationScore) || 0)),
+          qualification: ["strong", "partial", "low"].includes(rawInsight.qualification)
+            ? rawInsight.qualification
+            : "unknown",
+          summary: String(rawInsight.summary || "").slice(0, 2000),
+          matchedRequirements: Array.isArray(rawInsight.matchedRequirements)
+            ? rawInsight.matchedRequirements.slice(0, 8).map(String)
+            : [],
+          missingRequirements: Array.isArray(rawInsight.missingRequirements)
+            ? rawInsight.missingRequirements.slice(0, 8).map(String)
+            : [],
+          actionAdvice: String(rawInsight.actionAdvice || "").slice(0, 1000),
+          analyzedAt: new Date()
+        };
+      }
+    } catch {
+      preApplicationInsight = undefined;
+    }
+
     const application = await Application.create({
       job: job._id,
       applicant: applicant._id,
       employer: job.employer,
-      status: "pending"
+      status: "pending",
+      coverLetter,
+      cv,
+      ...(preApplicationInsight ? { preApplicationInsight } : {})
     });
+
+    await writeAudit({
+      req,
+      actor: applicant._id,
+      action: "application.submitted",
+      targetType: "application",
+      targetId: String(application._id),
+      details: { jobId: String(job._id), cvProvided: true }
+    });
+
+    try {
+      await Promise.all([
+        createNotification({
+          recipient: applicant._id,
+          type: "application_submitted",
+          title: "Application submitted",
+          message: `Your application for ${job.jobTitle} at ${job.companyName} was submitted.`,
+          link: "/job-seeker/applications"
+        }),
+        createNotification({
+          recipient: job.employer,
+          type: "new_applicant",
+          title: "New applicant",
+          message: `${applicant.fullname} applied for ${job.jobTitle}.`,
+          link: "/employer/applicants"
+        })
+      ]);
+    } catch (notificationError) {
+      console.error("Application notification failed:", notificationError.message);
+    }
 
     try {
       await sendApplicationReceivedEmail({
@@ -425,6 +561,94 @@ export const deleteProject = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Could not remove the project"
+    });
+  }
+};
+
+export const getOpportunityBrief = async (req, res) => {
+  try {
+    const profile = await User.findById(req.user._id).select("skills projects");
+    const candidateParts = [
+      ...(profile?.skills || []).map((skill) => skill.name),
+      ...(profile?.projects || []).flatMap((project) => [
+        ...(project.technologies || []),
+        project.title,
+        project.description
+      ])
+    ];
+    const candidateText = candidateParts.join(" ").toLowerCase();
+
+    const skillCatalog = [
+      "react", "node.js", "node js", "javascript", "typescript", "python",
+      "java", "c#", "c++", "php", "laravel", "django", "flask", "express",
+      "mongodb", "mysql", "postgresql", "sql", "git", "github", "docker",
+      "kubernetes", "aws", "azure", "html", "css", "tailwind", "bootstrap",
+      "angular", "vue", "next.js", "nextjs", "rest", "api", "graphql",
+      "figma", "photoshop", "illustrator", "ui", "ux", "cybersecurity",
+      "linux", "excel", "accounting", "communication", "leadership",
+      "customer service", "sales", "marketing", "seo", "data analysis",
+      "machine learning", "tensorflow", "pandas", "excel"
+    ];
+
+    const jobs = await Job.find({
+      isPublished: true,
+      paymentStatus: "paid",
+      deadline: { $gte: new Date() }
+    })
+      .select("jobTitle companyName location employmentType jobRequirements jobDescription")
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    const userLocation = String(req.user.location || "").trim().toLowerCase();
+    const candidates = jobs.map((job) => {
+      const text = [
+        job.jobTitle,
+        job.jobDescription,
+        job.jobRequirements
+      ].join(" ").toLowerCase();
+
+      const requiredSkills = [...new Set(skillCatalog.filter((skill) => text.includes(skill)))];
+      const matchedSkills = requiredSkills.filter((skill) => candidateText.includes(skill));
+      const missingSkills = requiredSkills.filter((skill) => !candidateText.includes(skill));
+      const score = requiredSkills.length
+        ? Math.round((matchedSkills.length / requiredSkills.length) * 100)
+        : 0;
+      const locationBoost = userLocation && String(job.location).toLowerCase().includes(userLocation) ? 10 : 0;
+
+      return {
+        jobId: job._id,
+        jobTitle: job.jobTitle,
+        companyName: job.companyName,
+        location: job.location,
+        employmentType: job.employmentType,
+        matchScore: Math.min(score + locationBoost, 100),
+        matchedSkills,
+        gaps: missingSkills.slice(0, 3)
+      };
+    });
+
+    const opportunities = candidates
+      .filter((item) => item.gaps.length > 0)
+      .sort((a, b) => b.matchScore - a.matchScore)
+      .slice(0, 5);
+
+    const topGaps = [...new Set(opportunities.flatMap((item) => item.gaps))]
+      .slice(0, 3);
+
+    return res.status(200).json({
+      success: true,
+      profileStrength: {
+        skillsAdded: profile?.skills?.length || 0,
+        projectsAdded: profile?.projects?.length || 0
+      },
+      topGaps,
+      opportunities
+    });
+  } catch (error) {
+    console.error("Opportunity brief failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not build your opportunity brief"
     });
   }
 };

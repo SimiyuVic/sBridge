@@ -65,6 +65,23 @@ function App() {
 
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    const initializeCsrf = async () => {
+      try {
+        const response = await axios.get(
+          `${backendLink}/api/v1/auth/csrf-token`,
+          { withCredentials: true }
+        );
+        if (response.data.csrfToken) {
+          axios.defaults.headers.common["X-CSRF-Token"] = response.data.csrfToken;
+        }
+      } catch (error) {
+        console.error("Could not initialize security token");
+      }
+    };
+    initializeCsrf();
+  }, [backendLink]);
+
   // Check authentication cookie
   useEffect(() => {
 

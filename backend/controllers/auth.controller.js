@@ -7,6 +7,8 @@ import {
   sendPasswordResetEmail,
   sendVerificationEmail
 } from "../services/mail.service.js";
+import Session from "../models/session.model.js";
+import { generateToken, hashToken, writeAudit } from "../services/security.service.js";
 
 export const loginUser = async (req, res) => {
   try {
@@ -24,13 +26,33 @@ export const loginUser = async (req, res) => {
 
     //check if user exists
     const user = await User.findOne({ email: normalizedEmail }).select(
-      "+password",
+      "+password +failedLoginAttempts +lockedUntil",
     );
 
     if (!user) {
+      await writeAudit({
+        req,
+        action: "auth.login",
+        result: "failure",
+        details: { reason: "unknown_email" }
+      });
       return res.status(401).json({
         success: false,
         message: "Invalid Credentials",
+      });
+    }
+
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      await writeAudit({
+        req,
+        actor: user._id,
+        action: "auth.login",
+        result: "blocked",
+        details: { reason: "account_locked" }
+      });
+      return res.status(423).json({
+        success: false,
+        message: "Account temporarily locked. Please try again later."
       });
     }
 
@@ -38,11 +60,28 @@ export const loginUser = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      if (user.failedLoginAttempts >= 5) {
+        user.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        user.failedLoginAttempts = 0;
+      }
+      await user.save();
+      await writeAudit({
+        req,
+        actor: user._id,
+        action: "auth.login",
+        result: "failure",
+        details: { reason: "invalid_password" }
+      });
       return res.status(401).json({
         success: false,
         message: "Invalid Credentials",
       });
     }
+
+    user.failedLoginAttempts = 0;
+    user.lockedUntil = null;
+    await user.save();
 
     if (user.isEmailVerified === false) {
       return res.status(403).json({
@@ -53,24 +92,46 @@ export const loginUser = async (req, res) => {
     }
 
     //create token
-    const token = jwt.sign(
+    const accessToken = jwt.sign(
       {
         userId: user._id,
         role: user.role,
       },
       process.env.JWT_SECRET,
       {
-        expiresIn: "2d",
+        expiresIn: "15m",
       },
     );
+    const refreshToken = generateToken();
+    await Session.create({
+      user: user._id,
+      refreshTokenHash: hashToken(refreshToken),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      ipAddress: String(req.ip || req.socket?.remoteAddress || "").slice(0, 100),
+      userAgent: String(req.get("user-agent") || "").slice(0, 500)
+    });
+    const production = process.env.NODE_ENV === "production";
 
     //create a cookie
-    res.cookie("sBridge", token, {
+    res.cookie("sBridge", accessToken, {
       httpOnly: true,
-      secure: true,
-      sameSite: "none",
+      secure: production,
+      sameSite: production ? "none" : "lax",
       path: "/",
-      maxAge: 2 * 24 * 60 * 60 * 1000,
+      maxAge: 15 * 60 * 1000,
+    });
+    res.cookie("sBridgeRefresh", refreshToken, {
+      httpOnly: true,
+      secure: production,
+      sameSite: production ? "none" : "lax",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    await writeAudit({
+      req,
+      actor: user._id,
+      action: "auth.login",
+      result: "success"
     });
 
     return res.status(200).json({
@@ -137,11 +198,27 @@ export const getUserData = async (req, res) => {
 
 export const logoutUser = async (req, res) => {
   try {
-    res.clearCookie("sBridge", {
+    const refreshToken = req.cookies.sBridgeRefresh;
+    if (refreshToken) {
+      await Session.updateOne(
+        { refreshTokenHash: hashToken(refreshToken) },
+        { $set: { revokedAt: new Date() } }
+      );
+    }
+    const production = process.env.NODE_ENV === "production";
+    const cookieOptions = {
       httpOnly: true,
-      secure: true,
-      sameSite: "none",
+      secure: production,
+      sameSite: production ? "none" : "lax",
       path: "/",
+    };
+    res.clearCookie("sBridge", cookieOptions);
+    res.clearCookie("sBridgeRefresh", cookieOptions);
+    await writeAudit({
+      req,
+      actor: req.user?._id || null,
+      action: "auth.logout",
+      result: "success"
     });
     return res.status(200).json({
       success: true,
@@ -152,6 +229,99 @@ export const logoutUser = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
+    });
+  }
+};
+
+export const getCsrfToken = async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    csrfToken: req.csrfToken || req.cookies.sBridgeCsrf || null
+  });
+};
+
+export const refreshSession = async (req, res) => {
+  try {
+    const refreshToken = req.cookies.sBridgeRefresh;
+    if (!refreshToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Session has expired"
+      });
+    }
+
+    const session = await Session.findOne({
+      refreshTokenHash: hashToken(refreshToken),
+      expiresAt: { $gt: new Date() },
+      revokedAt: null
+    }).populate("user", "role fullname email phone location avatar");
+
+    if (!session?.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Session is invalid"
+      });
+    }
+
+    const accessToken = jwt.sign(
+      { userId: session.user._id, role: session.user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: "15m" }
+    );
+    const production = process.env.NODE_ENV === "production";
+    res.cookie("sBridge", accessToken, {
+      httpOnly: true,
+      secure: production,
+      sameSite: production ? "none" : "lax",
+      path: "/",
+      maxAge: 15 * 60 * 1000
+    });
+
+    return res.status(200).json({
+      success: true,
+      user: session.user
+    });
+  } catch (error) {
+    console.error("Refresh session failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not refresh session"
+    });
+  }
+};
+
+export const logoutEverywhere = async (req, res) => {
+  try {
+    await Session.updateMany(
+      { user: req.user._id, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+    await writeAudit({
+      req,
+      actor: req.user._id,
+      action: "auth.logout_everywhere",
+      result: "success"
+    });
+
+    const production = process.env.NODE_ENV === "production";
+    const cookieOptions = {
+      httpOnly: true,
+      secure: production,
+      sameSite: production ? "none" : "lax",
+      path: "/"
+    };
+    res.clearCookie("sBridge", cookieOptions);
+    res.clearCookie("sBridgeRefresh", cookieOptions);
+
+    return res.status(200).json({
+      success: true,
+      message: "All sessions have been logged out"
+    });
+  } catch (error) {
+    console.error("Logout everywhere failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not revoke sessions"
     });
   }
 };
@@ -219,6 +389,16 @@ export const changePassword = async(req, res)=>{
 
     user.password = await bcrypt.hash(newPassword, 12);
     await user.save();
+    await Session.updateMany(
+      { user: user._id, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+    await writeAudit({
+      req,
+      actor: user._id,
+      action: "auth.password_changed",
+      result: "success"
+    });
 
     return res.status(200).json({
       success: true,
@@ -421,6 +601,16 @@ export const resetPassword = async (req, res) => {
     user.passwordResetTokenHash = undefined;
     user.passwordResetExpires = undefined;
     await user.save();
+    await Session.updateMany(
+      { user: user._id, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+    await writeAudit({
+      req,
+      actor: user._id,
+      action: "auth.password_reset",
+      result: "success"
+    });
 
     return res.status(200).json({
       success: true,

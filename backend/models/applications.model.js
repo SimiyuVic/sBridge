@@ -36,6 +36,70 @@ const applicationSchema = new mongoose.Schema(
         }
       }],
       default: []
+    },
+    coverLetter: {
+      type: String,
+      trim: true,
+      maxlength: 5000,
+      default: ""
+    },
+    cv: {
+      url: {
+        type: String,
+        trim: true,
+        default: ""
+      },
+      publicId: {
+        type: String,
+        trim: true,
+        default: ""
+      },
+      originalName: {
+        type: String,
+        trim: true,
+        default: ""
+      },
+      uploadedAt: {
+        type: Date,
+        default: null
+      }
+    },
+    preApplicationInsight: {
+      qualificationScore: {
+        type: Number,
+        min: 0,
+        max: 100,
+        default: null
+      },
+      qualification: {
+        type: String,
+        enum: ["strong", "partial", "low", "unknown"],
+        default: "unknown"
+      },
+      summary: {
+        type: String,
+        trim: true,
+        maxlength: 2000,
+        default: ""
+      },
+      matchedRequirements: {
+        type: [String],
+        default: []
+      },
+      missingRequirements: {
+        type: [String],
+        default: []
+      },
+      actionAdvice: {
+        type: String,
+        trim: true,
+        maxlength: 1000,
+        default: ""
+      },
+      analyzedAt: {
+        type: Date,
+        default: null
+      }
     }
   },
   {

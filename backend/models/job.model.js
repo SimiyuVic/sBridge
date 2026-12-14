@@ -37,6 +37,10 @@ const jobSchema = new mongoose.Schema(
             required: true,
             trim: true,
         },
+        requiredSkills: {
+            type: [String],
+            default: [],
+        },
         employer: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",

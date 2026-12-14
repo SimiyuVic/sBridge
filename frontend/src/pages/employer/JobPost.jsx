@@ -13,14 +13,29 @@ const JobPost = () => {
     const [jobRequirements, setRequirements] = useState("");
     const [experience, setExperience] = useState("");
     const [deadline, setDeadline] = useState();
+    const [requiredSkillInput, setRequiredSkillInput] = useState("");
+    const [requiredSkills, setRequiredSkills] = useState([]);
     const [loading, setLoading] = useState(false);
 
     const backendLink = useSelector((state) => state.prod.link);
     const redirect = useNavigate();
 
+    const addRequiredSkill = (event) => {
+        event.preventDefault();
+        const skill = requiredSkillInput.trim();
+        if (!skill) return;
+        if (requiredSkills.some((item) => item.toLowerCase() === skill.toLowerCase())) return;
+        if (requiredSkills.length >= 20) {
+            toast.error("A maximum of 20 required skills can be added");
+            return;
+        }
+        setRequiredSkills((current) => [...current, skill]);
+        setRequiredSkillInput("");
+    };
+
     const createJob = async (e) => {
         e.preventDefault();
-        const jobDetails = { jobTitle, location, employmentType, jobDescription, jobRequirements, experience, deadline };
+        const jobDetails = { jobTitle, location, employmentType, jobDescription, jobRequirements, experience, deadline, requiredSkills };
         try {
             setLoading(true);
             const response = await axios.post(`${backendLink}/api/v1/employer/post-job`, jobDetails, {
@@ -109,6 +124,45 @@ const JobPost = () => {
                             value={jobRequirements}
                             onChange={(e) => setRequirements(e.target.value)}
                         ></textarea>
+                    </div>
+
+                    <div className="mb-3">
+                        <label className="form-label">Required skills / keywords</label>
+                        <div className="d-flex gap-2">
+                            <input
+                                type="text"
+                                className="form-control"
+                                placeholder="e.g. React, SQL, Communication"
+                                value={requiredSkillInput}
+                                maxLength={100}
+                                onChange={(event) => setRequiredSkillInput(event.target.value)}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter") addRequiredSkill(event);
+                                }}
+                            />
+                            <button type="button" className="btn btn-outline-primary" onClick={addRequiredSkill}>
+                                Add
+                            </button>
+                        </div>
+                        {requiredSkills.length > 0 ? (
+                            <div className="d-flex flex-wrap gap-2 mt-3">
+                                {requiredSkills.map((skill) => (
+                                    <span className="badge bg-primary bg-opacity-10 text-primary px-3 py-2 d-flex align-items-center gap-2" key={skill}>
+                                        {skill}
+                                        <button
+                                            type="button"
+                                            className="btn-close"
+                                            aria-label={`Remove ${skill}`}
+                                            onClick={() => setRequiredSkills((current) => current.filter((item) => item !== skill))}
+                                        />
+                                    </span>
+                                ))}
+                            </div>
+                        ) : (
+                            <small className="text-muted d-block mt-2">
+                                Add 3-10 precise skills or keywords. AI will compare these with candidate profiles and applications.
+                            </small>
+                        )}
                     </div>
 
                     <div className="mb-3">

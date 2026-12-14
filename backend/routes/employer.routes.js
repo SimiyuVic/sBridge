@@ -12,11 +12,12 @@ import {
 } from "../controllers/employer.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { getMessages, sendMessage } from "../controllers/message.controller.js";
+import { registrationLimiter } from "../middleware/rate-limit.middleware.js";
 
 const router = express.Router();
 
 //register employer
-router.post("/register", createUser);
+router.post("/register", registrationLimiter, createUser);
 
 //post job
 router.post("/post-job",

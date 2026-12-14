@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import axios from "axios";
-import { FaBriefcase, FaMapMarkerAlt, FaCalendarAlt, FaWifi, FaComment } from "react-icons/fa";
+import { FaBriefcase, FaMapMarkerAlt, FaCalendarAlt, FaWifi, FaComment, FaRobot, FaFilePdf } from "react-icons/fa";
 import { Link } from "react-router-dom";
 
 const statusStyles = {
@@ -18,6 +18,9 @@ const JobSeekerApplication = () => {
     const [applications, setApplications] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [coachLoadingId, setCoachLoadingId] = useState("");
+    const [coachInsights, setCoachInsights] = useState({});
+    const [coachError, setCoachError] = useState("");
 
     const fetchApplications = async () => {
         try {
@@ -38,6 +41,26 @@ const JobSeekerApplication = () => {
     useEffect(() => {
         fetchApplications();
     }, [backendLink]);
+
+    const coachApplication = async (applicationId) => {
+        try {
+            setCoachLoadingId(applicationId);
+            setCoachError("");
+            const response = await axios.post(
+                `${backendLink}/api/v1/ai/jobseeker/applications/${applicationId}/coach`,
+                {},
+                { withCredentials: true }
+            );
+            setCoachInsights((current) => ({
+                ...current,
+                [applicationId]: response.data.insight
+            }));
+        } catch (analysisError) {
+            setCoachError(analysisError.response?.data?.message || "Could not generate application coaching.");
+        } finally {
+            setCoachLoadingId("");
+        }
+    };
 
     return (
         <div className="p-3 p-md-4">
@@ -117,8 +140,57 @@ const JobSeekerApplication = () => {
                                                     <FaComment className="me-2" />
                                                     Message employer
                                                 </Link>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-outline-dark btn-sm"
+                                                    onClick={() => coachApplication(application._id)}
+                                                    disabled={coachLoadingId === application._id}
+                                                >
+                                                    <FaRobot className="me-2" />
+                                                    {coachLoadingId === application._id ? "Preparing..." : "AI application coach"}
+                                                </button>
                                             </div>
                                         </div>
+                                        {(application.cv?.url || application.coverLetter) && (
+                                            <div className="border-top mt-3 pt-3">
+                                                {application.cv?.url && (
+                                                    <a
+                                                        href={application.cv.url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="btn btn-outline-danger btn-sm me-2 mb-2"
+                                                    >
+                                                        <FaFilePdf className="me-2" />
+                                                        View submitted CV
+                                                    </a>
+                                                )}
+                                                {application.coverLetter && (
+                                                    <div className="mt-2">
+                                                        <small className="fw-bold d-block mb-2">Submitted cover letter</small>
+                                                        <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
+                                                            {application.coverLetter}
+                                                        </p>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                        {coachError && (
+                                            <div className="alert alert-warning mt-3 mb-0 py-2 small">
+                                                {coachError}
+                                            </div>
+                                        )}
+                                        {coachInsights[application._id] && (
+                                            <div className="border-top mt-3 pt-3">
+                                                <div className="d-flex align-items-center gap-2 mb-2">
+                                                    <FaRobot className="text-primary" />
+                                                    <small className="fw-bold">Application coaching</small>
+                                                    <small className="text-muted">Guidance only</small>
+                                                </div>
+                                                <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
+                                                    {coachInsights[application._id]}
+                                                </p>
+                                            </div>
+                                        )}
                                         {application.statusHistory?.length > 0 && (
                                             <div className="border-top mt-3 pt-3">
                                                 <small className="fw-semibold d-block mb-2">Status history</small>

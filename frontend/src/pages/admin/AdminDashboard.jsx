@@ -2,13 +2,16 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
-import { FaDownload } from "react-icons/fa";
+import { FaDownload, FaRobot } from "react-icons/fa";
 import { jsPDF } from "jspdf";
 
 const AdminDashboard = () => {
 
     const [datas, setData] = useState([]);
     const [generatingReport, setGeneratingReport] = useState(false);
+    const [aiBrief, setAiBrief] = useState("");
+    const [aiLoading, setAiLoading] = useState(false);
+    const [aiError, setAiError] = useState("");
     const backendLink = useSelector((state) => state.prod.link);
 
     useEffect(() => {
@@ -129,6 +132,23 @@ const AdminDashboard = () => {
         }
     };
 
+    const generateAIBrief = async () => {
+        try {
+            setAiLoading(true);
+            setAiError("");
+            const response = await axios.post(
+                `${backendLink}/api/v1/ai/admin/site-summary`,
+                {},
+                { withCredentials: true }
+            );
+            setAiBrief(response.data.insight);
+        } catch (error) {
+            setAiError(error.response?.data?.message || "Could not generate the AI site brief.");
+        } finally {
+            setAiLoading(false);
+        }
+    };
+
     return (
         <div className="p-3">
             <div className="mb-4">
@@ -208,6 +228,37 @@ const AdminDashboard = () => {
                         </>
                     )}
                 </button>
+            </div>
+
+            <div className="border rounded-3 p-3 mt-4">
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                    <div>
+                        <h5 className="fw-semibold mb-1">
+                            <FaRobot className="me-2 text-primary" />
+                            AI Site Brief
+                        </h5>
+                        <p className="text-muted small mb-0">
+                            Operational observations generated from current platform metrics.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        className="btn btn-outline-dark"
+                        onClick={generateAIBrief}
+                        disabled={aiLoading}
+                    >
+                        <FaRobot className="me-2" />
+                        {aiLoading ? "Generating..." : "Generate brief"}
+                    </button>
+                </div>
+                {aiError && (
+                    <div className="alert alert-warning mb-0 py-2 small">{aiError}</div>
+                )}
+                {aiBrief && (
+                    <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
+                        {aiBrief}
+                    </p>
+                )}
             </div>
         </div>
     );

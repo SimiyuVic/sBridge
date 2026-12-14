@@ -9,14 +9,20 @@ import {
     addProject,
     updateMyProfile,
     deleteSkill,
-    deleteProject
+    deleteProject,
+    getOpportunityBrief
 } from "../controllers/jobseeker.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { getMessages, sendMessage } from "../controllers/message.controller.js";
+import { cvUpload } from "../middleware/cv.middleware.js";
+import {
+    registrationLimiter,
+    uploadLimiter
+} from "../middleware/rate-limit.middleware.js";
 
 const router = express.Router();
 
-router.post("/register", createJobSeeker);
+router.post("/register", registrationLimiter, createJobSeeker);
 //router.post("/skills")
 
 router.get("/all-jobs", fetchAllJobs);
@@ -24,6 +30,8 @@ router.get("/all-jobs", fetchAllJobs);
 router.post("/apply/:id",
     authMiddleware.verifyToken,
     authMiddleware.authorizeRole("jobseeker"),
+    uploadLimiter,
+    cvUpload.single("cv"),
     ApplyJob);
 
 router.get("/applications",
@@ -35,6 +43,11 @@ router.get("/profile",
     authMiddleware.verifyToken,
     authMiddleware.authorizeRole("jobseeker"),
     getMyProfile);
+
+router.get("/profile/opportunity-brief",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("jobseeker"),
+    getOpportunityBrief);
 
 router.post("/profile/skills",
     authMiddleware.verifyToken,

@@ -46,6 +46,16 @@ const userSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    failedLoginAttempts: {
+        type: Number,
+        default: 0,
+        select: false
+    },
+    lockedUntil: {
+        type: Date,
+        default: null,
+        select: false
+    },
     emailVerificationTokenHash: {
         type: String,
         select: false

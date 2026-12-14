@@ -63,6 +63,16 @@ const JobCards = ({ allJobs }) => {
                                     )}
                                 </div>
 
+                                {job.requiredSkills?.length > 0 && (
+                                    <div className="d-flex flex-wrap gap-1 mb-3">
+                                        {job.requiredSkills.slice(0, 5).map((skill) => (
+                                            <span className="badge bg-light text-primary border" key={skill}>
+                                                {skill}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+
                                 <p className="text-muted small flex-grow-1 mb-4">
                                     {job.jobDescription
                                         ? `${job.jobDescription.slice(0, 120)}${job.jobDescription.length > 120 ? "..." : ""}`

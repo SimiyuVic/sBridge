@@ -1,4 +1,46 @@
+
 import nodemailer from "nodemailer";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+// Check whether Brevo API credentials are valid
+export const testBrevoConnection = async () => {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+
+  if (!apiKey) {
+    console.error("BREVO_API_KEY is missing from environment variables");
+    return false;
+  }
+
+  try {
+    const response = await fetch("https://api.brevo.com/v3/account", {
+      method: "GET",
+      headers: {
+        "api-key": apiKey,
+        "Content-Type": "application/json"
+      }
+    });
+
+    const data = await response.json();
+
+    console.log("Brevo connection status:", response.status);
+
+    if (!response.ok) {
+      console.error("Brevo authentication failed:", data);
+      return false;
+    }
+
+    console.log("Brevo authentication successful");
+    console.log("Brevo account:", data.email);
+
+    return true;
+
+  } catch (error) {
+    console.error("Brevo connection error:", error.message);
+    return false;
+  }
+};
 
 const parseSender = (from) => {
   if (process.env.BREVO_SENDER_EMAIL) {
@@ -8,7 +50,10 @@ const parseSender = (from) => {
     };
   }
 
-  const value = String(from || process.env.MAIL_FROM || process.env.SMTP_USER || "").trim();
+  const value = String(
+    from || process.env.MAIL_FROM || process.env.SMTP_USER || ""
+  ).trim();
+
   const match = value.match(/^(.+?)\s*<([^<>]+)>$/);
 
   return match
@@ -17,40 +62,47 @@ const parseSender = (from) => {
 };
 
 const sendWithBrevo = async ({ to, from, subject, html }) => {
-  const apiKey = process.env.BREVO_API_KEY;
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+
   if (!apiKey) {
     throw new Error("BREVO_API_KEY is missing");
   }
 
   const sender = parseSender(from);
+
   if (!sender.email) {
     throw new Error("BREVO sender email is missing");
   }
 
   const controller = new AbortController();
+
   const timeout = setTimeout(() => controller.abort(), 15000);
 
   let response;
+
   try {
     response = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: {
-      "api-key": apiKey,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      sender,
-      to: [{ email: to }],
-      subject,
-      htmlContent: html
-    }),
-    signal: controller.signal
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: to }],
+        subject,
+        htmlContent: html
+      }),
+      signal: controller.signal
     });
+
   } catch (error) {
     if (error.name === "AbortError") {
       throw new Error("Brevo API connection timeout");
     }
+
     throw error;
+
   } finally {
     clearTimeout(timeout);
   }
@@ -98,15 +150,21 @@ const sendMail = async ({ to, subject, html }) => {
     html
   };
 
-  if (process.env.BREVO_API_KEY) {
+  if (process.env.BREVO_API_KEY?.trim()) {
     await sendWithBrevo(delivery);
     return;
   }
 
   try {
     await getTransport().sendMail(delivery);
+
   } catch (error) {
-    const isConnectionFailure = ["ETIMEDOUT", "ECONNECTION", "ECONNRESET"].includes(error.code);
+    const isConnectionFailure = [
+      "ETIMEDOUT",
+      "ECONNECTION",
+      "ECONNRESET"
+    ].includes(error.code);
+
     const primaryPort = Number(process.env.SMTP_PORT || 587);
     const alternatePort = primaryPort === 465 ? 587 : 465;
 
@@ -116,8 +174,11 @@ const sendMail = async ({ to, subject, html }) => {
 
     try {
       await getTransport(alternatePort).sendMail(delivery);
+
     } catch (fallbackError) {
-      fallbackError.message = `${error.message}; fallback SMTP port ${alternatePort} also failed: ${fallbackError.message}`;
+      fallbackError.message =
+        `${error.message}; fallback SMTP port ${alternatePort} also failed: ${fallbackError.message}`;
+
       throw fallbackError;
     }
   }

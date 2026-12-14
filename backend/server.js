@@ -7,17 +7,43 @@ import jobSeekerRoutes from "./routes/jobseeker.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import paymentRoutes from "./routes/paymemt.routes.js";
 import darajaRoutes from "./routes/daraja.routes.js";
-import cors from "cors";
+import notificationRoutes from "./routes/notification.routes.js";
+import aiRoutes from "./routes/ai.routes.js";
+import cors from "cors"; 
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import {
+  issueAndVerifyCsrf,
+  verifyAllowedOrigin
+} from "./middleware/security.middleware.js";
+import {
+  globalLimiter
+} from "./middleware/rate-limit.middleware.js";
 
 dotenv.config(); // allows us to process environment variables
 //create an instance of express
 const app = express();
-app.use(cookieParser()); 
-app.use(express.json());
+app.set("trust proxy", 1);
+app.use(helmet());
+app.use(cookieParser());
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
+app.use(globalLimiter);
+app.use(verifyAllowedOrigin);
+app.use(issueAndVerifyCsrf);
 app.use(
   cors({
-    origin: ["http://localhost:5173", "https://sbridge-frontend.vercel.app"],
+    origin: (origin, callback) => {
+      const allowed = [
+        "http://localhost:5173",
+        "https://sbridge-frontend.vercel.app",
+        process.env.FRONTEND_URL
+      ].filter(Boolean).map((item) => item.replace(/\/+$/, ""));
+      if (!origin || allowed.includes(origin.replace(/\/+$/, ""))) {
+        return callback(null, true);
+      }
+      return callback(new Error("CORS origin is not allowed"));
+    },
     credentials: true,
   }),
 ); 
@@ -39,6 +65,30 @@ app.use("/api/v1/jobseeker", jobSeekerRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/mpesa", paymentRoutes);
 app.use("/api/v1/daraja", darajaRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/ai", aiRoutes);
+
+app.use((error, req, res, next) => {
+  if (error?.name === "MulterError") {
+    const message =
+      error.code === "LIMIT_FILE_SIZE"
+        ? "CV must be 5 MB or smaller"
+        : "Could not process the uploaded CV";
+    return res.status(400).json({
+      success: false,
+      message
+    });
+  }
+
+  if (error?.message === "Only PDF CV files are accepted") {
+    return res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+
+  return next(error);
+});
 
 const startServer = async () => {
   connectDB();

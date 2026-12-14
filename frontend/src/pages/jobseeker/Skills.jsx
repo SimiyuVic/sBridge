@@ -18,6 +18,12 @@ const Skills = () => {
         technologies: "",
         link: ""
     });
+    const [brief, setBrief] = useState({
+        topGaps: [],
+        opportunities: [],
+        profileStrength: { skillsAdded: 0, projectsAdded: 0 }
+    });
+    const [briefLoading, setBriefLoading] = useState(true);
 
     const fetchProfile = async () => {
         try {
@@ -36,7 +42,23 @@ const Skills = () => {
 
     useEffect(() => {
         fetchProfile();
+        fetchOpportunityBrief();
     }, [backendLink]);
+
+    const fetchOpportunityBrief = async () => {
+        try {
+            setBriefLoading(true);
+            const response = await axios.get(
+                `${backendLink}/api/v1/jobseeker/profile/opportunity-brief`,
+                { withCredentials: true }
+            );
+            setBrief(response.data);
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Could not build your opportunity brief");
+        } finally {
+            setBriefLoading(false);
+        }
+    };
 
     const addSkill = async (event) => {
         event.preventDefault();
@@ -231,6 +253,80 @@ const Skills = () => {
                     </div>
 
                     <div className="col-lg-7">
+                        <div className="card border-0 shadow-sm rounded-4 mb-4">
+                            <div className="card-body p-4">
+                                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <div>
+                                        <h5 className="fw-semibold mb-1">Opportunity Brief</h5>
+                                        <p className="text-muted small mb-0">
+                                            A live skill-gap guide based on current published jobs.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-primary btn-sm"
+                                        onClick={fetchOpportunityBrief}
+                                        disabled={briefLoading}
+                                    >
+                                        {briefLoading ? "Refreshing..." : "Refresh"}
+                                    </button>
+                                </div>
+
+                                {briefLoading ? (
+                                    <div className="d-flex align-items-center gap-2 py-2">
+                                        <div className="spinner-border spinner-border-sm text-primary" role="status" />
+                                        <span className="text-muted small">Comparing your profile with open jobs...</span>
+                                    </div>
+                                ) : brief.opportunities?.length ? (
+                                    <>
+                                        {brief.topGaps?.length > 0 && (
+                                            <div className="alert alert-light border mb-3">
+                                                <span className="fw-semibold d-block mb-2">Top skills to build</span>
+                                                <div className="d-flex flex-wrap gap-2">
+                                                    {brief.topGaps.map((gap) => (
+                                                        <span className="badge bg-warning bg-opacity-25 text-dark px-3 py-2" key={gap}>
+                                                            {gap}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div className="row g-3">
+                                            {brief.opportunities.slice(0, 3).map((opportunity) => (
+                                                <div className="col-md-12" key={opportunity.jobId}>
+                                                    <div className="border rounded-4 p-3">
+                                                        <div className="d-flex justify-content-between align-items-start gap-3">
+                                                            <div>
+                                                                <h6 className="fw-bold mb-1">{opportunity.jobTitle}</h6>
+                                                                <p className="text-muted small mb-2">
+                                                                    {opportunity.companyName} · {opportunity.location}
+                                                                </p>
+                                                            </div>
+                                                            <span className="badge bg-success bg-opacity-10 text-success px-3 py-2">
+                                                                {opportunity.matchScore}% match
+                                                            </span>
+                                                        </div>
+                                                        {opportunity.gaps?.length > 0 ? (
+                                                            <div className="small">
+                                                                <span className="fw-semibold">Close these gaps: </span>
+                                                                {opportunity.gaps.join(", ")}
+                                                            </div>
+                                                        ) : (
+                                                            <div className="small text-success">No major skill gaps detected.</div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
+                                ) : (
+                                    <p className="text-muted mb-0">
+                                        Add more skills or projects to unlock personalized gaps for published jobs.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
                         <div className="card border-0 shadow-sm rounded-4 mb-4">
                             <div className="card-body p-4">
                                 <h5 className="fw-semibold mb-3">My skills</h5>

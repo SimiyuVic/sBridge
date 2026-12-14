@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import axios from "axios";
 import { Link } from "react-router-dom";
-import { FaUsers, FaBriefcase, FaEnvelope, FaPhone, FaMapMarkerAlt, FaWifi, FaEye, FaExternalLinkAlt, FaTimes, FaComment } from "react-icons/fa";
+import { FaUsers, FaBriefcase, FaEnvelope, FaPhone, FaMapMarkerAlt, FaWifi, FaEye, FaExternalLinkAlt, FaTimes, FaComment, FaRobot, FaFilePdf } from "react-icons/fa";
 
 const statusStyles = {
     pending: "bg-warning bg-opacity-10 text-warning",
@@ -22,6 +22,9 @@ const Applicants = () => {
     const [profileLoading, setProfileLoading] = useState(false);
     const [profileError, setProfileError] = useState("");
     const [updatingStatusId, setUpdatingStatusId] = useState("");
+    const [aiLoadingId, setAiLoadingId] = useState("");
+    const [aiInsights, setAiInsights] = useState({});
+    const [aiError, setAiError] = useState("");
 
     const fetchApplicants = async () => {
         try {
@@ -88,6 +91,26 @@ const Applicants = () => {
             setError(updateError.response?.data?.message || "Could not update application status.");
         } finally {
             setUpdatingStatusId("");
+        }
+    };
+
+    const analyzeApplicant = async (applicationId) => {
+        try {
+            setAiLoadingId(applicationId);
+            setAiError("");
+            const response = await axios.post(
+                `${backendLink}/api/v1/ai/employer/applications/${applicationId}/analyze`,
+                {},
+                { withCredentials: true }
+            );
+            setAiInsights((current) => ({
+                ...current,
+                [applicationId]: response.data.insight
+            }));
+        } catch (analysisError) {
+            setAiError(analysisError.response?.data?.message || "Could not generate the applicant insight.");
+        } finally {
+            setAiLoadingId("");
         }
     };
 
@@ -276,6 +299,11 @@ const Applicants = () => {
                                                 <span className={`badge px-3 py-2 text-capitalize ${statusStyles[application.status] || statusStyles.pending}`}>
                                                     {application.status}
                                                 </span>
+                                                {application.preApplicationInsight?.qualificationScore != null && (
+                                                    <span className="badge bg-primary bg-opacity-10 text-primary border px-3 py-2">
+                                                        {application.preApplicationInsight.qualificationScore}% pre-apply fit
+                                                    </span>
+                                                )}
                                                 <small className="text-muted">
                                                     Applied {new Date(application.createdAt).toLocaleDateString()}
                                                 </small>
@@ -300,6 +328,15 @@ const Applicants = () => {
                                                     <FaEye className="me-2" />
                                                     View profile
                                                 </button>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-outline-dark btn-sm mt-1"
+                                                    onClick={() => analyzeApplicant(application._id)}
+                                                    disabled={aiLoadingId === application._id}
+                                                >
+                                                    <FaRobot className="me-2" />
+                                                    {aiLoadingId === application._id ? "Analyzing..." : "AI review"}
+                                                </button>
                                                 <Link
                                                     to={`/employer/messages/${application._id}`}
                                                     className="btn btn-outline-primary btn-sm mt-1"
@@ -309,6 +346,103 @@ const Applicants = () => {
                                                 </Link>
                                             </div>
                                         </div>
+                                        {(application.cv?.url || application.coverLetter) && (
+                                            <div className="border-top mt-3 pt-3">
+                                                {application.cv?.url && (
+                                                    <a
+                                                        href={application.cv.url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="btn btn-outline-danger btn-sm me-2 mb-2"
+                                                    >
+                                                        <FaFilePdf className="me-2" />
+                                                        Open CV
+                                                    </a>
+                                                )}
+                                                {application.coverLetter && (
+                                                    <div className="mt-2">
+                                                        <small className="fw-bold d-block mb-2">Cover letter</small>
+                                                        <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
+                                                            {application.coverLetter}
+                                                        </p>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                        {aiError && (
+                                            <div className="alert alert-warning mt-3 mb-0 py-2 small">
+                                                {aiError}
+                                            </div>
+                                        )}
+                                        {aiInsights[application._id] && (
+                                            <div className="border-top mt-3 pt-3">
+                                                <div className="d-flex align-items-center gap-2 mb-2">
+                                                    <FaRobot className="text-primary" />
+                                                    <small className="fw-bold">AI applicant review</small>
+                                                    <small className="text-muted">Guidance only</small>
+                                                </div>
+                                                {typeof aiInsights[application._id] === "object" ? (
+                                                    <>
+                                                        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                                            <span className="badge bg-primary px-3 py-2">
+                                                                {aiInsights[application._id].qualificationScore}% match
+                                                            </span>
+                                                            <span className="badge bg-light text-dark border text-capitalize">
+                                                                {aiInsights[application._id].qualification} fit
+                                                            </span>
+                                                            {aiInsights[application._id].interviewRecommendation && (
+                                                                <span className="badge bg-success bg-opacity-10 text-success">
+                                                                    {aiInsights[application._id].interviewRecommendation.replaceAll("_", " ")}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        {aiInsights[application._id].summary && (
+                                                            <p className="small text-muted mb-3">
+                                                                {aiInsights[application._id].summary}
+                                                            </p>
+                                                        )}
+                                                        {aiInsights[application._id].matchedKeywords?.length > 0 && (
+                                                            <div className="mb-3">
+                                                                <small className="fw-bold d-block mb-2">Matched keywords</small>
+                                                                <div className="d-flex flex-wrap gap-1">
+                                                                    {aiInsights[application._id].matchedKeywords.map((keyword) => (
+                                                                        <span className="badge bg-success bg-opacity-10 text-success border" key={keyword}>
+                                                                            {keyword}
+                                                                        </span>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        {aiInsights[application._id].missingKeywords?.length > 0 && (
+                                                            <div className="mb-3">
+                                                                <small className="fw-bold d-block mb-2">Gaps or unclear areas</small>
+                                                                <div className="d-flex flex-wrap gap-1">
+                                                                    {aiInsights[application._id].missingKeywords.map((keyword) => (
+                                                                        <span className="badge bg-warning bg-opacity-10 text-dark border" key={keyword}>
+                                                                            {keyword}
+                                                                        </span>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        {aiInsights[application._id].interviewQuestions?.length > 0 && (
+                                                            <div>
+                                                                <small className="fw-bold d-block mb-2">Interview questions</small>
+                                                                <ul className="small text-muted mb-0">
+                                                                    {aiInsights[application._id].interviewQuestions.map((question, index) => (
+                                                                        <li key={`${question}-${index}`}>{question}</li>
+                                                                    ))}
+                                                                </ul>
+                                                            </div>
+                                                        )}
+                                                    </>
+                                                ) : (
+                                                    <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
+                                                        {aiInsights[application._id]}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>

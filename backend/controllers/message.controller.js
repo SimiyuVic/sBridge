@@ -1,5 +1,6 @@
 import Application from "../models/applications.model.js";
 import Message from "../models/message.model.js";
+import { createNotification } from "./notification.controller.js";
 
 const findAllowedApplication = async (applicationId, user) => {
   const query = { _id: applicationId };
@@ -88,6 +89,23 @@ export const sendMessage = async (req, res) => {
     });
 
     await message.populate("sender", "fullname role");
+
+    try {
+      const recipientLink =
+        req.user.role === "employer"
+          ? `/job-seeker/messages/${application._id}`
+          : `/employer/messages/${application._id}`;
+
+      await createNotification({
+        recipient,
+        type: "new_message",
+        title: "New message",
+        message: `${req.user.fullname} sent you a message about ${application.job?.jobTitle || "an application"}.`,
+        link: recipientLink
+      });
+    } catch (notificationError) {
+      console.error("Message notification failed:", notificationError.message);
+    }
 
     return res.status(201).json({
       success: true,

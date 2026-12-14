@@ -8,6 +8,8 @@ import {
   sendVerificationEmail,
   sendApplicationStatusEmail
 } from "../services/mail.service.js";
+import { createNotification } from "./notification.controller.js";
+import { writeAudit } from "../services/security.service.js";
 
 export const createUser = async (req, res) => {
   try {
@@ -68,6 +70,19 @@ export const createUser = async (req, res) => {
     await newEmployer.save();
 
     try {
+      const admins = await User.find({ role: "admin" }).select("_id");
+      await Promise.all(admins.map((admin) => createNotification({
+        recipient: admin._id,
+        type: "account_created",
+        title: "New employer registered",
+        message: `${newEmployer.fullname} created an employer account.`,
+        link: "/admin/employers"
+      })));
+    } catch (notificationError) {
+      console.error("Employer account notification failed:", notificationError.message);
+    }
+
+    try {
       await sendVerificationEmail({
         email: normalizedEmail,
         fullname: newEmployer.fullname,
@@ -100,7 +115,7 @@ export const createJob = async (req, res) => {
 
     const {
       jobTitle, location, employmentType, jobDescription, jobRequirements,
-      experience, deadline
+      experience, deadline, requiredSkills
     } = req.body;
 
     if (!jobTitle || !location || !employmentType || !jobDescription || !jobRequirements || !experience || !deadline) {
@@ -120,6 +135,13 @@ export const createJob = async (req, res) => {
       });
     }
 
+    const normalizedSkills = Array.isArray(requiredSkills)
+      ? [...new Set(requiredSkills
+          .map((skill) => String(skill).trim())
+          .filter(Boolean))]
+          .slice(0, 20)
+      : [];
+
     const newJob = new Job({
       jobTitle,
       location,
@@ -127,6 +149,7 @@ export const createJob = async (req, res) => {
       jobDescription,
       jobRequirements,
       experience,
+      requiredSkills: normalizedSkills,
       deadline: jobDeadline,
       companyName: user.fullname,
       employer: user._id,
@@ -135,6 +158,14 @@ export const createJob = async (req, res) => {
     });
 
     await newJob.save();
+    await writeAudit({
+      req,
+      actor: user._id,
+      action: "job.created",
+      targetType: "job",
+      targetId: String(newJob._id),
+      details: { title: newJob.jobTitle }
+    });
 
     return res.status(201).json({
       success: true,
@@ -229,7 +260,7 @@ export const updateJob = async (req, res) => {
     //receive the id of the job
     const jobId = req.params.id;
 
-    const { jobTitle, location, jobDescription, jobRequirements } = req.body;
+    const { jobTitle, location, jobDescription, jobRequirements, requiredSkills } = req.body;
 
     if (!jobId) {
       return res.status(404).json({
@@ -245,14 +276,22 @@ export const updateJob = async (req, res) => {
       });
     }
 
-    const updatedJob = await Job.findByIdAndUpdate(
-      jobId,
+    const normalizedSkills = Array.isArray(requiredSkills)
+      ? [...new Set(requiredSkills
+          .map((skill) => String(skill).trim())
+          .filter(Boolean))]
+          .slice(0, 20)
+      : undefined;
+
+    const updatedJob = await Job.findOneAndUpdate(
+      { _id: jobId, employer: req.user._id },
       {
         $set: {
           jobTitle,
           location,
           jobDescription,
           jobRequirements,
+          ...(normalizedSkills ? { requiredSkills: normalizedSkills } : {})
         },
       },
       {
@@ -308,6 +347,14 @@ export const deleteJob = async (req, res) => {
         message: "Job not found or you are not authorized to delete it"
       });
     }
+    await writeAudit({
+      req,
+      actor: req.user._id,
+      action: "job.deleted",
+      targetType: "job",
+      targetId: String(deletedJob._id),
+      details: { title: deletedJob.jobTitle }
+    });
 
     return res.status(200).json({
       success: true,
@@ -428,6 +475,29 @@ export const updateApplicationStatus = async (req, res) => {
       });
     }
     await application.save();
+
+    await writeAudit({
+      req,
+      actor: req.user._id,
+      action: "application.status_changed",
+      targetType: "application",
+      targetId: String(application._id),
+      details: { status, applicantId: String(application.applicant._id), jobId: String(application.job?._id || "") }
+    });
+
+    if (application.status !== "pending" || status !== "pending") {
+      try {
+        await createNotification({
+          recipient: application.applicant._id,
+          type: "application_status",
+          title: "Application status updated",
+          message: `Your application for ${application.job?.jobTitle || "a job"} is now ${status}.`,
+          link: "/job-seeker/applications"
+        });
+      } catch (notificationError) {
+        console.error("Application status notification failed:", notificationError.message);
+      }
+    }
 
     if (application.applicant?.email && application.job?.jobTitle) {
       try {

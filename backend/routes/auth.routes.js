@@ -10,15 +10,24 @@ import {
     verifyEmail,
     resendEmailVerification,
     forgotPassword,
-    resetPassword
+    resetPassword,
+    getCsrfToken,
+    refreshSession,
+    logoutEverywhere
 } from "../controllers/auth.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import upload from "../middleware/image.middleware.js";
+import {
+    loginLimiter,
+    accountLimiter
+} from "../middleware/rate-limit.middleware.js";
 
 const router = express.Router();
 
 //login
-router.post("/login", loginUser);
+router.get("/csrf-token", getCsrfToken);
+router.post("/refresh", refreshSession);
+router.post("/login", loginLimiter, loginUser);
 //check cookie
 router.get("/check-cookie", checkCookie);
 
@@ -26,13 +35,16 @@ router.get("/user-details",
     authMiddleware.verifyToken,
     getUserData);
 router.post("/logout", logoutUser);
+router.post("/logout-everywhere",
+    authMiddleware.verifyToken,
+    logoutEverywhere);
 router.patch("/change-password",
     authMiddleware.verifyToken,
     changePassword);
 router.get("/verify-email/:token", verifyEmail);
-router.post("/resend-verification", resendEmailVerification);
-router.post("/forgot-password", forgotPassword);
-router.post("/reset-password/:token", resetPassword);
+router.post("/resend-verification", accountLimiter, resendEmailVerification);
+router.post("/forgot-password", accountLimiter, forgotPassword);
+router.post("/reset-password/:token", accountLimiter, resetPassword);
 //change avatar
 router.patch("/change-avatar", 
     authMiddleware.verifyToken,

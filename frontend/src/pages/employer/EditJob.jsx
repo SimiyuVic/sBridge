@@ -15,6 +15,8 @@ const EditJob = () => {
     const [location, setLocation] = useState("");
     const [jobDescription, setDescription] = useState("");
     const [jobRequirements, setRequirements] = useState("");
+    const [requiredSkillInput, setRequiredSkillInput] = useState("");
+    const [requiredSkills, setRequiredSkills] = useState([]);
 
     //retrieve job details
     useEffect(() => {
@@ -24,10 +26,14 @@ const EditJob = () => {
                     withCredentials: true
                 });
                 //console.log(response?.data.jobInfo);
-                setTitle(response?.data.jobInfo.jobTitle || "");
-                setLocation(response?.data.jobInfo.location || "");
-                setDescription(response?.data.jobInfo.jobDescription || "");
-                setRequirements(response?.data.jobInfo.jobRequirements || "");
+                const jobInfo = response?.data.jobDetails || {};
+                setTitle(jobInfo.jobTitle || "");
+                setLocation(jobInfo.location || "");
+                setDescription(jobInfo.jobDescription || "");
+                setRequirements(jobInfo.jobRequirements || "");
+                setRequiredSkills(Array.isArray(jobInfo.requiredSkills)
+                    ? jobInfo.requiredSkills
+                    : []);
             }
             catch (error) {
                 toast.error(error.response?.data.message || "Cannothe fetch job details");
@@ -40,7 +46,7 @@ const EditJob = () => {
     const updateJobDetails = async(e)=>{
         e.preventDefault();
 
-        const jobData = { jobTitle, location, jobDescription, jobRequirements};
+        const jobData = { jobTitle, location, jobDescription, jobRequirements, requiredSkills };
 
         try{
             const response =await axios.put(`${backendLink}/api/v1/employer/update-job/${id}`, jobData, {
@@ -96,6 +102,57 @@ const EditJob = () => {
                             value={jobRequirements}
                             onChange={(e) => setRequirements(e.target.value)}
                         />
+                    </div>
+                    <div className="mb-3">
+                        <label className="form-label">Required skills / keywords</label>
+                        <div className="d-flex gap-2">
+                            <input
+                                type="text"
+                                className="form-control"
+                                placeholder="e.g. React, SQL, Communication"
+                                value={requiredSkillInput}
+                                maxLength={100}
+                                onChange={(event) => setRequiredSkillInput(event.target.value)}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                        event.preventDefault();
+                                        const skill = requiredSkillInput.trim();
+                                        if (skill && !requiredSkills.some((item) => item.toLowerCase() === skill.toLowerCase())) {
+                                            setRequiredSkills((current) => [...current, skill].slice(0, 20));
+                                            setRequiredSkillInput("");
+                                        }
+                                    }
+                                }}
+                            />
+                            <button
+                                type="button"
+                                className="btn btn-outline-primary"
+                                onClick={() => {
+                                    const skill = requiredSkillInput.trim();
+                                    if (skill && !requiredSkills.some((item) => item.toLowerCase() === skill.toLowerCase())) {
+                                        setRequiredSkills((current) => [...current, skill].slice(0, 20));
+                                        setRequiredSkillInput("");
+                                    }
+                                }}
+                            >
+                                Add
+                            </button>
+                        </div>
+                        {requiredSkills.length > 0 && (
+                            <div className="d-flex flex-wrap gap-2 mt-3">
+                                {requiredSkills.map((skill) => (
+                                    <span className="badge bg-primary bg-opacity-10 text-primary px-3 py-2 d-flex align-items-center gap-2" key={skill}>
+                                        {skill}
+                                        <button
+                                            type="button"
+                                            className="btn-close"
+                                            aria-label={`Remove ${skill}`}
+                                            onClick={() => setRequiredSkills((current) => current.filter((item) => item !== skill))}
+                                        />
+                                    </span>
+                                ))}
+                            </div>
+                        )}
                     </div>
                     <div className="mb-3">
                         <button className="btn btn-primary">
