@@ -1,28 +1,63 @@
 import nodemailer from "nodemailer";
 
-const sendWithResend = async ({ to, from, subject, html }) => {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY is missing");
+const parseSender = (from) => {
+  if (process.env.BREVO_SENDER_EMAIL) {
+    return {
+      name: process.env.BREVO_SENDER_NAME || "SkillBridge",
+      email: process.env.BREVO_SENDER_EMAIL
+    };
   }
 
-  const response = await fetch("https://api.resend.com/emails", {
+  const value = String(from || process.env.MAIL_FROM || process.env.SMTP_USER || "").trim();
+  const match = value.match(/^(.+?)\s*<([^<>]+)>$/);
+
+  return match
+    ? { name: match[1].trim(), email: match[2].trim() }
+    : { name: "SkillBridge", email: value };
+};
+
+const sendWithBrevo = async ({ to, from, subject, html }) => {
+  const apiKey = process.env.BREVO_API_KEY;
+  if (!apiKey) {
+    throw new Error("BREVO_API_KEY is missing");
+  }
+
+  const sender = parseSender(from);
+  if (!sender.email) {
+    throw new Error("BREVO sender email is missing");
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  let response;
+  try {
+    response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      "api-key": apiKey,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
-      from: from || "SkillBridge <onboarding@resend.dev>",
-      to: [to],
+      sender,
+      to: [{ email: to }],
       subject,
-      html
-    })
-  });
+      htmlContent: html
+    }),
+    signal: controller.signal
+    });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Brevo API connection timeout");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     const details = await response.text();
-    throw new Error(`Resend API failed (${response.status}): ${details}`);
+    throw new Error(`Brevo API failed (${response.status}): ${details}`);
   }
 };
 
@@ -63,8 +98,8 @@ const sendMail = async ({ to, subject, html }) => {
     html
   };
 
-  if (process.env.RESEND_API_KEY) {
-    await sendWithResend(delivery);
+  if (process.env.BREVO_API_KEY) {
+    await sendWithBrevo(delivery);
     return;
   }
 

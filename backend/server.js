@@ -31,7 +31,7 @@ app.use("/api/v1/health", (req, res) => {
     message: "Backend working just fine",
   });
 });
-
+ 
 //paths
 app.use("/api/v1/employer", employerRoutes);
 app.use("/api/v1/auth", authRoutes);

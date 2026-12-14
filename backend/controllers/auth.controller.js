@@ -315,7 +315,7 @@ export const resendEmailVerification = async (req, res) => {
           token
         });
       } catch (mailError) {
-        console.error("Resend verification email failed:", mailError.message);
+        console.error("Verification email resend failed:", mailError.message);
       }
     }
 
