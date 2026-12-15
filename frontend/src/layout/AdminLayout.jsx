@@ -23,8 +23,7 @@ const AdminLayout = () => {
 
             <main className="content">
                 <div
-                    className="card p-3 border-0 shadow-sm text-white"
-                    style={{ backgroundColor: "#66A3BF" }}
+                    className="card dashboard-shell-header p-3 border-0 text-white"
                 >
                     <DashboardNavBar />
                 </div>

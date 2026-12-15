@@ -1,23 +1,36 @@
 
 .layout {
     display: flex;
-    gap: 16px;
-    padding: 16px;
+    gap: 18px;
+    padding: 18px;
     min-height: 100vh;
+    background: #f4f7fb;
 }
 
 .sidebar {
-    width: 280px;
+    width: 248px;
     flex-shrink: 0;
-    min-height: calc(100vh - 32px);
-    padding: 16px;
-    background-color: #133458;
-    border-radius: 8px;
+    min-height: calc(100vh - 36px);
+    padding: 18px 14px;
+    background: linear-gradient(180deg, #102b4e 0%, #153f67 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    box-shadow: 0 16px 40px rgba(20, 48, 78, 0.16);
 }
 
 .content {
     flex: 1;
     min-width: 0;
+}
+
+.dashboard-shell-header {
+    background: linear-gradient(135deg, #66a3bf 0%, #4f86a5 100%);
+    border-radius: 16px !important;
+    box-shadow: 0 12px 30px rgba(56, 100, 130, 0.14);
+}
+
+.dashboard-page {
+    border-radius: 18px;
 }
 
 /* Hidden on desktop */

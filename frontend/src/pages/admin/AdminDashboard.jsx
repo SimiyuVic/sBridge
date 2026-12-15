@@ -4,6 +4,20 @@ import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
 import { FaDownload, FaRobot } from "react-icons/fa";
 import { jsPDF } from "jspdf";
+import {
+    Area,
+    AreaChart,
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Cell,
+    Pie,
+    PieChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis
+} from "recharts";
 
 const AdminDashboard = () => {
 
@@ -72,6 +86,28 @@ const AdminDashboard = () => {
             pdf.text(`Employers: ${summary.employerData ?? employers.length}`, 14, y);
             y += 6;
             pdf.text(`Job seekers: ${summary.userData ?? jobSeeker.length}`, 14, y);
+            y += 12;
+            pdf.text(`Applications: ${summary.applicationData ?? 0}`, 14, y);
+            y += 6;
+            pdf.text(`Published jobs: ${summary.publishedJobData ?? 0}`, 14, y);
+            y += 12;
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(12);
+            pdf.text("Payment Summary", 14, y);
+            y += 8;
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(10);
+            pdf.text(`Successful payments: ${summary.payments?.successfulCount ?? 0}`, 14, y);
+            y += 6;
+            pdf.text(`Successful amount: KES ${summary.payments?.successfulAmount ?? 0}`, 14, y);
+            y += 6;
+            pdf.text(`Job publishing payments: ${summary.payments?.jobPostingCount ?? 0}`, 14, y);
+            y += 6;
+            pdf.text(`AI subscription payments: ${summary.payments?.aiSubscriptionCount ?? 0}`, 14, y);
+            y += 6;
+            pdf.text(`Failed payments: ${summary.payments?.failedCount ?? 0}`, 14, y);
+            y += 6;
+            pdf.text(`Pending payments: ${summary.payments?.pendingCount ?? 0}`, 14, y);
             y += 12;
 
             pdf.setFont("helvetica", "bold");
@@ -160,45 +196,150 @@ const AdminDashboard = () => {
             </div>
 
             <div className="row g-3 mb-4">
-                <div className="col-md-4">
-                    <div className="p-3 border rounded-3">
-                        <p className="text-muted mb-2">Total Jobs</p>
-                        {
-                            datas ? (
-                                <h3 className="fw-bold mb-0">{datas.jobData}</h3>
-                            ) : (
-                                <h3 className="fw-bold mb-0">--</h3>
-                            )
-                        }
-                        <small className="text-muted">Posted opportunities</small>
+                {[
+                    ["Applications", datas?.applicationData, "#4f46e5", "Submitted"],
+                    ["Published jobs", datas?.publishedJobData, "#10b981", "Live listings"],
+                    ["Employers", datas?.employerData, "#f59e0b", "Registered"],
+                    ["Job seekers", datas?.userData, "#0ea5e9", "Registered"]
+                ].map(([label, value, color, helper]) => (
+                    <div className="col-sm-6 col-xl-3" key={label}>
+                        <div className="card border-0 shadow-sm rounded-4 h-100">
+                            <div className="card-body p-3">
+                                <div className="d-flex align-items-center justify-content-between">
+                                    <div>
+                                        <p className="text-muted small mb-1">{label}</p>
+                                        <h3 className="fw-bold mb-0">{value ?? "--"}</h3>
+                                    </div>
+                                    <span
+                                        className="rounded-circle"
+                                        style={{ width: 12, height: 12, background: color, boxShadow: `0 0 0 7px ${color}18` }}
+                                    />
+                                </div>
+                                <small className="text-muted">{helper}</small>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+
+            <div className="row g-3 mb-4">
+                <div className="col-lg-8">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body p-4">
+                            <div className="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <h5 className="fw-bold mb-1">7-day platform activity</h5>
+                                    <p className="text-muted small mb-0">Applications and jobs created</p>
+                                </div>
+                            </div>
+                            <div style={{ width: "100%", height: 280 }}>
+                                <ResponsiveContainer>
+                                    <AreaChart data={datas?.trend || []}>
+                                        <defs>
+                                            <linearGradient id="applicationFill" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.35}/>
+                                                <stop offset="95%" stopColor="#4f46e5" stopOpacity={0}/>
+                                            </linearGradient>
+                                            <linearGradient id="jobFill" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.25}/>
+                                                <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                                            </linearGradient>
+                                        </defs>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="day" tickLine={false} axisLine={false} />
+                                        <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                                        <Tooltip />
+                                        <Area type="monotone" dataKey="applications" stroke="#4f46e5" fill="url(#applicationFill)" strokeWidth={3} />
+                                        <Area type="monotone" dataKey="jobs" stroke="#10b981" fill="url(#jobFill)" strokeWidth={3} />
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
                     </div>
                 </div>
-
-                <div className="col-md-4">
-                    <div className="p-3 border rounded-3">
-                        <p className="text-muted mb-2">Employers</p>
-                        {
-                            datas ? (
-                                <h3 className="fw-bold mb-0">{datas.employerData}</h3>
-                            ) : (
-                                <h3 className="fw-bold mb-0">--</h3>
-                            )
-                        }
-                        <small className="text-muted">Registered companies</small>
+                <div className="col-lg-4">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body p-4">
+                            <h5 className="fw-bold mb-1">Revenue split</h5>
+                            <p className="text-muted small mb-3">Successful payments</p>
+                            <div style={{ width: "100%", height: 210 }}>
+                                <ResponsiveContainer>
+                                    <PieChart>
+                                        <Pie
+                                            data={[
+                                                { name: "Job publishing", value: datas?.payments?.jobPostingAmount || 0 },
+                                                { name: "AI subscriptions", value: datas?.payments?.aiSubscriptionAmount || 0 }
+                                            ]}
+                                            dataKey="value"
+                                            nameKey="name"
+                                            innerRadius={58}
+                                            outerRadius={82}
+                                            paddingAngle={4}
+                                        >
+                                            <Cell fill="#4f46e5" />
+                                            <Cell fill="#10b981" />
+                                        </Pie>
+                                        <Tooltip />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            </div>
+                            <div className="d-flex justify-content-between small">
+                                <span className="text-muted">Successful</span>
+                                <strong>{datas?.payments?.successfulCount || 0}</strong>
+                            </div>
+                            <div className="d-flex justify-content-between small mt-2">
+                                <span className="text-muted">Failed / pending</span>
+                                <strong>{(datas?.payments?.failedCount || 0)} / {(datas?.payments?.pendingCount || 0)}</strong>
+                            </div>
+                        </div>
                     </div>
                 </div>
+            </div>
 
-                <div className="col-md-4">
-                    <div className="p-3 border rounded-3">
-                        <p className="text-muted mb-2">Job Seekers</p>
-                        {
-                            datas ? (
-                                <h3 className="fw-bold mb-0">{datas.userData}</h3>
-                            ) : (
-                                <h3 className="fw-bold mb-0">--</h3>
-                            )
-                        }
-                        <small className="text-muted">Registered candidates</small>
+            <div className="row g-3 mb-4">
+                <div className="col-lg-7">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body p-4">
+                            <h5 className="fw-bold mb-1">Revenue performance</h5>
+                            <p className="text-muted small mb-3">Last 7 days</p>
+                            <div style={{ width: "100%", height: 230 }}>
+                                <ResponsiveContainer>
+                                    <BarChart data={datas?.trend || []}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="day" tickLine={false} axisLine={false} />
+                                        <YAxis tickLine={false} axisLine={false} />
+                                        <Tooltip />
+                                        <Bar dataKey="revenue" fill="#4f46e5" radius={[8, 8, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div className="col-lg-5">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body p-4">
+                            <h5 className="fw-bold mb-3">Payment health</h5>
+                            {[
+                                ["Successful", datas?.payments?.successfulCount || 0, "#10b981"],
+                                ["Pending", datas?.payments?.pendingCount || 0, "#f59e0b"],
+                                ["Failed", datas?.payments?.failedCount || 0, "#ef4444"]
+                            ].map(([label, value, color]) => (
+                                <div className="d-flex align-items-center justify-content-between py-2 border-bottom" key={label}>
+                                    <span className="d-flex align-items-center gap-2 small">
+                                        <span className="rounded-circle" style={{ width: 8, height: 8, background: color }} />
+                                        {label}
+                                    </span>
+                                    <strong>{value}</strong>
+                                </div>
+                            ))}
+                            <div className="mt-3 p-3 rounded-3 bg-light">
+                                <small className="text-muted d-block">Total successful revenue</small>
+                                <h4 className="fw-bold mb-0">
+                                    KES {Number(datas?.payments?.successfulAmount || 0).toLocaleString()}
+                                </h4>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

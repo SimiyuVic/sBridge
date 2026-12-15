@@ -68,6 +68,32 @@ const DashboardNavBar = () => {
             );
             toast.success(response.data.message);
             setSubscriptionOpen(false);
+
+            const paymentId = response.data.paymentId;
+            if (paymentId) {
+                let attempts = 0;
+                const poll = window.setInterval(async () => {
+                    attempts += 1;
+                    try {
+                        const statusResponse = await axios.get(
+                            `${backendLink}/api/v1/mpesa/ai-subscription/status`,
+                            { withCredentials: true }
+                        );
+                        const subscription = statusResponse.data.aiSubscription;
+                        if (subscription?.status === "active") {
+                            window.clearInterval(poll);
+                            dispatch(authActions.login({
+                                ...(user || {}),
+                                aiSubscription: subscription
+                            }));
+                            toast.success("AI subscription activated");
+                        }
+                    } catch (pollError) {
+                        console.error("Could not check AI payment status");
+                    }
+                    if (attempts >= 20) window.clearInterval(poll);
+                }, 3000);
+            }
         } catch (error) {
             toast.error(error.response?.data?.message || "Could not start AI subscription payment");
         } finally {
@@ -92,15 +118,15 @@ const DashboardNavBar = () => {
 
     return (
         <div>
-            <nav className="d-flex justify-content-between">
-                <div className="text-light">
+            <nav className="d-flex flex-column flex-md-row justify-content-between gap-3">
+                <div className="text-light min-w-0">
                     <h5>
                         Welcome {user?.fullname}  {/* we will replace this with username */}
                     </h5>
-                    <p>
+                    <p className="small mb-1 text-break">
                         Your Email : { user?.email }
                     </p>
-                    <p>
+                    <p className="small mb-2">
                         Your Phone : { user?.phone }
                     </p>
                     <Link 
@@ -110,8 +136,10 @@ const DashboardNavBar = () => {
                         Home Page
                     </Link>
                 </div>
-                <div className="d-flex align-items-center gap-2">
-                    {user?.aiSubscription?.status === "active"
+                <div className="d-flex align-items-center align-self-start align-self-md-center flex-wrap gap-2">
+                    {user?.role === "admin" ? (
+                        <span className="badge bg-success px-3 py-2">AI unlimited</span>
+                    ) : user?.aiSubscription?.status === "active"
                         && (!user.aiSubscription.subscribedUntil
                             || new Date(user.aiSubscription.subscribedUntil) > new Date()) ? (
                         <span className="badge bg-success px-3 py-2">AI subscribed</span>

@@ -1,5 +1,9 @@
 import express from "express";
-import { initiatePayment, initiateAiSubscription } from "../controllers/payment.controller.js";
+import {
+    initiatePayment,
+    initiateAiSubscription,
+    getAiSubscriptionStatus
+} from "../controllers/payment.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { handlePaymentCallback } from "../controllers/callback.controller.js";
 
@@ -15,6 +19,10 @@ router.post("/stk-push",
 router.post("/ai-subscription",
     authMiddleware.verifyToken,
     initiateAiSubscription);
+
+router.get("/ai-subscription/status",
+    authMiddleware.verifyToken,
+    getAiSubscriptionStatus);
 
 //callback
 router.post("/callback", handlePaymentCallback);

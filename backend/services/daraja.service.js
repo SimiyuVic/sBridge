@@ -44,7 +44,7 @@ export async function getAccessToken() {
     );
 
     const data = response.data;
-    console.log(data);
+   // console.log(data);
 
     if (!data.access_token) {
       console.error("Daraja authentication error:", data);
@@ -68,14 +68,16 @@ export async function getAccessToken() {
 // Sends the STK Push request: Daraja receives the phone number, amount and callback URL.
 // Returns Daraja's response: the controller will use this to inform the frontend that the request was accepted.
 
-export async function initiateStkPush({ phoneNumber, jobId }) {
-  const amount = Number(process.env.JOB_POSTING_FEE);
+export async function initiateStkPush({ phoneNumber, jobId, amount: amountOverride, purpose = "job_posting" }) {
+  const amount = Number(amountOverride || process.env.JOB_POSTING_FEE);
   const shortcode = process.env.DARAJA_SHORTCODE;
   const passkey = process.env.DARAJA_PASSKEY;
   const callbackUrl = process.env.DARAJA_CALLBACK_URL;
 
   if (!Number.isInteger(amount) || amount < 1) {
-    throw new Error("Invalid job posting fee in .env");
+    throw new Error(purpose === "ai_subscription"
+      ? "Invalid AI subscription fee in .env"
+      : "Invalid job posting fee in .env");
   }
 
 
@@ -152,8 +154,12 @@ export async function initiateStkPush({ phoneNumber, jobId }) {
     PartyB: shortcode, // The business shortcode receiving the payment.
     PhoneNumber: phone, // The phone number that will receive the STK Push prompt.
     CallBackURL: callbackUrl, // The URL Daraja will send the transaction result to.
-    AccountReference: `JOB${String(jobId).slice(-8)}`, //JOB6yeh Unique payment reference used to identify the job being paid for.
-    TransactionDesc: "SkillBridge job posting" // Short description explaining the purpose of the payment.
+    AccountReference: purpose === "ai_subscription"
+      ? `AI${String(jobId).slice(-8)}`
+      : `JOB${String(jobId).slice(-8)}`,
+    TransactionDesc: purpose === "ai_subscription"
+      ? "SkillBridge AI subscription"
+      : "SkillBridge job posting"
   };
 
   // Send a POST request to Daraja's STK Push endpoint to initiate the payment.

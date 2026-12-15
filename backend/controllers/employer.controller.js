@@ -99,7 +99,7 @@ export const createUser = async (req, res) => {
       requiresEmailVerification: true
     });
   } catch (error) {
-    console.log(error);
+    //console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong again",
@@ -174,7 +174,7 @@ export const createJob = async (req, res) => {
     });
 
   } catch (error) {
-    console.log(error);
+   // console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
@@ -215,7 +215,7 @@ export const employerJobs = async (req, res) => {
       jobs
     });
   } catch (error) {
-    console.log(error);
+   // console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"

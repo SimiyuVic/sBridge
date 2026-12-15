@@ -4,6 +4,15 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import { FaDownload } from "react-icons/fa";
 import { jsPDF } from "jspdf";
+import {
+    Bar,
+    BarChart,
+    Cell,
+    Pie,
+    PieChart,
+    ResponsiveContainer,
+    Tooltip
+} from "recharts";
 
 
 const EmployerDashboard = () => {
@@ -142,49 +151,87 @@ const EmployerDashboard = () => {
             </div>
 
             <div className="row g-3 mb-4">
-                <div className="col-md-4">
-                    <div className="border rounded-3 p-3">
-                        <p className="text-muted mb-2">Posted Jobs</p>
-                        {
-                            allData ? (
-                                <h3 className="fw-bold mb-0">
-                                    {allData.jobData}
-                                </h3>
-                            ) : (
-                                <h3 className="fw-bold mb-0">
-                                    --
-                                </h3>
-                            )
-                        }
-                        <small className="text-muted">Your job listings</small>
+                {[
+                    ["Posted jobs", allData?.jobData, "#4f46e5"],
+                    ["Applications", allData?.applicantCount, "#0ea5e9"],
+                    ["Active jobs", allData?.activeJobs, "#10b981"]
+                ].map(([label, value, color]) => (
+                    <div className="col-md-4" key={label}>
+                        <div className="card border-0 shadow-sm rounded-4 h-100">
+                            <div className="card-body p-4 d-flex justify-content-between align-items-start">
+                                <div>
+                                    <p className="text-muted small mb-1">{label}</p>
+                                    <h2 className="fw-bold mb-0">{value ?? "--"}</h2>
+                                </div>
+                                <span
+                                    className="rounded-circle"
+                                    style={{ width: 12, height: 12, background: color, boxShadow: `0 0 0 7px ${color}18` }}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+
+            <div className="row g-3 mb-4">
+                <div className="col-lg-8">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body p-4">
+                            <h5 className="fw-bold mb-1">Hiring overview</h5>
+                            <p className="text-muted small mb-3">Your current recruiting pipeline</p>
+                            <div style={{ height: 240 }}>
+                                <ResponsiveContainer>
+                                    <BarChart data={[
+                                        { name: "Jobs", value: allData?.jobData || 0 },
+                                        { name: "Active", value: allData?.activeJobs || 0 },
+                                        { name: "Applicants", value: allData?.applicantCount || 0 }
+                                    ]}>
+                                        <Tooltip />
+                                        <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                                            <Cell fill="#4f46e5" />
+                                            <Cell fill="#10b981" />
+                                            <Cell fill="#0ea5e9" />
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
                     </div>
                 </div>
-
-                <div className="col-md-4">
-                    <div className="border rounded-3 p-3">
-                        <p className="text-muted mb-2">Applicants</p>
-                        <h3 className="fw-bold mb-0">
-                            {allData ? allData.applicantCount : "--"}
-                        </h3>
-                        <small className="text-muted">Received applications</small>
-                    </div>
-                </div>
-
-                <div className="col-md-4">
-                    <div className="border rounded-3 p-3">
-                        <p className="text-muted mb-2">Active Jobs</p>
-                        {
-                            allData ? (
-                                <h3 className="fw-bold mb-0">
-                                    {allData.activeJobs}
-                                </h3>
-                            ) : (
-                                <h3 className="fw-bold mb-0">
-                                    --
-                                </h3>
-                            )
-                        }
-                        <small className="text-muted">Currently available listings</small>
+                <div className="col-lg-4">
+                    <div className="card border-0 shadow-sm rounded-4 h-100">
+                        <div className="card-body p-4">
+                            <h5 className="fw-bold mb-1">Jobs health</h5>
+                            <p className="text-muted small mb-3">Published vs unfilled</p>
+                            <div style={{ height: 170 }}>
+                                <ResponsiveContainer>
+                                    <PieChart>
+                                        <Pie
+                                            data={[
+                                                { name: "Active", value: allData?.activeJobs || 0 },
+                                                { name: "Other", value: Math.max((allData?.jobData || 0) - (allData?.activeJobs || 0), 0) }
+                                            ]}
+                                            dataKey="value"
+                                            innerRadius={48}
+                                            outerRadius={72}
+                                            paddingAngle={4}
+                                        >
+                                            <Cell fill="#10b981" />
+                                            <Cell fill="#dbe4ef" />
+                                        </Pie>
+                                        <Tooltip />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            </div>
+                            <div className="d-flex justify-content-between small">
+                                <span className="text-muted">Applications per active job</span>
+                                <strong>
+                                    {allData?.activeJobs
+                                        ? (allData.applicantCount / allData.activeJobs).toFixed(1)
+                                        : "0"}
+                                </strong>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

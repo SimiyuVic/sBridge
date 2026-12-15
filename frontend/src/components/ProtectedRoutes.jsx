@@ -12,7 +12,7 @@ const ProtectedRoute = ({ allowedRoles }) => {
 
     useEffect(() => {
         if (!loggedIn || !user) {
-            toast.error("You have to be logged in to access the dashboard");
+            //toast.error("You have to be logged in to access the dashboard");
         }
     }, [loggedIn, user]);
 

@@ -27,6 +27,57 @@ const parseJsonInsight = (content) => {
   return null;
 };
 
+const normalizeText = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9+#.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const calculateDeterministicMatch = ({ candidate, job }) => {
+  const candidateText = normalizeText([
+    candidate?.bio,
+    ...(candidate?.skills || []),
+    ...(candidate?.projects?.flatMap((project) => [
+      project.title,
+      project.description,
+      ...(project.technologies || [])
+    ]) || [])
+  ].filter(Boolean).join(" "));
+
+  const explicitSkills = (job?.requiredSkills || [])
+    .map((skill) => normalizeText(skill))
+    .filter(Boolean);
+  const jobText = normalizeText([
+    job?.title,
+    job?.description,
+    job?.requirements,
+    job?.experience,
+    ...explicitSkills
+  ].filter(Boolean).join(" "));
+
+  const keywordPool = explicitSkills.length > 0
+    ? explicitSkills
+    : [...new Set(jobText.split(" ").filter((word) => word.length >= 4))].slice(0, 30);
+
+  const matches = keywordPool.filter((keyword) =>
+    candidateText.includes(keyword)
+  );
+  const misses = keywordPool.filter((keyword) =>
+    !candidateText.includes(keyword)
+  );
+
+  const baseScore = keywordPool.length
+    ? Math.round((matches.length / keywordPool.length) * 100)
+    : 0;
+
+  return {
+    score: baseScore,
+    matched: matches.slice(0, 10),
+    missing: misses.slice(0, 10)
+  };
+};
+
 const sendGroqError = (res, error) => {
   if (error.code === "GROQ_NOT_CONFIGURED") {
     return res.status(503).json({
@@ -57,6 +108,10 @@ const sendGroqError = (res, error) => {
 };
 
 const consumeAiUse = async (req, res) => {
+  if (req.user?.role === "admin") {
+    return { allowed: true, adminUnlimited: true };
+  }
+
   const user = await User.findById(req.user._id).select("aiSubscription");
   const subscription = user?.aiSubscription || {
     status: "trial",
@@ -86,7 +141,7 @@ const consumeAiUse = async (req, res) => {
 };
 
 const chargeSuccessfulAiUse = async (req, usage) => {
-  if (!usage.trialUsePending) return null;
+  if (!usage.trialUsePending || usage.adminUnlimited) return null;
 
   const updated = await User.findOneAndUpdate(
     {
@@ -191,6 +246,18 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
       100,
       Math.max(0, Number(parsed.qualificationScore) || 0)
     );
+    const deterministic = calculateDeterministicMatch({
+      candidate: {
+        bio: profile?.bio,
+        skills: profile?.skills?.map((skill) => skill.name),
+        projects: profile?.projects
+      },
+      job: promptData.job
+    });
+    const blendedScore = promptData.job.requiredSkills?.length
+      ? Math.round((qualificationScore * 0.55) + (deterministic.score * 0.45))
+      : qualificationScore;
+    const finalScore = Math.max(blendedScore, deterministic.score);
     const allowedQualifications = ["strong", "partial", "low"];
     const trialUsesRemaining = await chargeSuccessfulAiUse(req, usage);
 
@@ -198,17 +265,17 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
       success: true,
       trialUsesRemaining,
       insight: {
-        qualificationScore,
+        qualificationScore: finalScore,
         qualification: allowedQualifications.includes(parsed.qualification)
           ? parsed.qualification
-          : "partial",
+          : (finalScore >= 75 ? "strong" : finalScore >= 45 ? "partial" : "low"),
         summary: String(parsed.summary || "").slice(0, 2000),
         matchedRequirements: Array.isArray(parsed.matchedRequirements)
-          ? parsed.matchedRequirements.slice(0, 8).map(String)
-          : [],
+          ? [...new Set([...parsed.matchedRequirements.map(String), ...deterministic.matched])].slice(0, 8)
+          : deterministic.matched,
         missingRequirements: Array.isArray(parsed.missingRequirements)
-          ? parsed.missingRequirements.slice(0, 8).map(String)
-          : [],
+          ? [...new Set([...parsed.missingRequirements.map(String), ...deterministic.missing])].slice(0, 8)
+          : deterministic.missing,
         actionAdvice: String(parsed.actionAdvice || "").slice(0, 1000)
       },
       disclaimer: "AI guidance only. It does not guarantee eligibility or acceptance."
@@ -295,20 +362,34 @@ Weight explicit skill tags and job requirements most heavily. Match keywords onl
     }
 
     const qualificationScore = Math.min(100, Math.max(0, Number(parsed.qualificationScore) || 0));
+    const deterministic = calculateDeterministicMatch({
+      candidate: {
+        bio: applicant.bio,
+        skills: applicant.skills?.map((skill) => skill.name),
+        projects: applicant.projects
+      },
+      job: promptData.job
+    });
+    const finalScore = promptData.job.requiredSkills?.length
+      ? Math.max(
+          Math.round((qualificationScore * 0.55) + (deterministic.score * 0.45)),
+          deterministic.score
+        )
+      : qualificationScore;
     const allowedQualifications = ["strong", "partial", "low"];
     const allowedRecommendations = ["advance_to_interview", "consider", "do_not_prioritize"];
     const insight = {
-      qualificationScore,
+      qualificationScore: finalScore,
       qualification: allowedQualifications.includes(parsed.qualification)
         ? parsed.qualification
-        : "partial",
+        : (finalScore >= 75 ? "strong" : finalScore >= 45 ? "partial" : "low"),
       summary: String(parsed.summary || "").slice(0, 2000),
       matchedKeywords: Array.isArray(parsed.matchedKeywords)
-        ? parsed.matchedKeywords.slice(0, 10).map(String)
-        : [],
+        ? [...new Set([...parsed.matchedKeywords.map(String), ...deterministic.matched])].slice(0, 10)
+        : deterministic.matched,
       missingKeywords: Array.isArray(parsed.missingKeywords)
-        ? parsed.missingKeywords.slice(0, 10).map(String)
-        : [],
+        ? [...new Set([...parsed.missingKeywords.map(String), ...deterministic.missing])].slice(0, 10)
+        : deterministic.missing,
       interviewRecommendation: allowedRecommendations.includes(parsed.interviewRecommendation)
         ? parsed.interviewRecommendation
         : "consider",

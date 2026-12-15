@@ -3,6 +3,7 @@
 import { initiateStkPush } from "../services/daraja.service.js";
 import Job from "../models/job.model.js";
 import Payment from "../models/payment.model.js";
+import User from "../models/user.model.js";
 
 export const initiatePayment = async (req, res) => {
   let payment;
@@ -154,7 +155,9 @@ export const initiateAiSubscription = async (req, res) => {
 
     const result = await initiateStkPush({
       phoneNumber,
-      jobId: `ai-${user._id}`
+      jobId: `ai-${user._id}`,
+      amount: configuredAmount,
+      purpose: "ai_subscription"
     });
 
     payment.checkoutRequestId = result.CheckoutRequestID;
@@ -177,6 +180,28 @@ export const initiateAiSubscription = async (req, res) => {
     return res.status(502).json({
       success: false,
       message: "Could not initiate AI subscription payment"
+    });
+  }
+};
+
+export const getAiSubscriptionStatus = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select("aiSubscription");
+    const subscription = user?.aiSubscription || {
+      status: "trial",
+      trialUsesRemaining: 5,
+      subscribedUntil: null
+    };
+
+    return res.status(200).json({
+      success: true,
+      aiSubscription: subscription
+    });
+  } catch (error) {
+    console.error("AI subscription status failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not load AI subscription status"
     });
   }
 };
