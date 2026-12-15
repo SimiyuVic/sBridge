@@ -295,7 +295,14 @@ const JobDetails = () => {
                                 <div className="card-body p-4 p-md-5">
                                     <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
                                         <div>
-                                            <span className="badge bg-primary bg-opacity-10 text-primary px-3 py-2 mb-3">
+                                            <span
+                                                className="badge px-3 py-2"
+                                                style={{
+                                                    backgroundColor: "#e7f1ff",
+                                                    color: "#0d6efd",
+                                                    fontSize: "0.8rem"
+                                                }}
+                                            >
                                                 {job.employmentType || "Full time"}
                                             </span>
                                             <h1 className="h3 fw-bold mb-2">{job.jobTitle}</h1>
@@ -339,7 +346,14 @@ const JobDetails = () => {
                                         {job.requiredSkills?.length > 0 && (
                                             <div className="d-flex flex-wrap gap-2 mt-3">
                                                 {job.requiredSkills.map((skill) => (
-                                                    <span className="badge bg-primary bg-opacity-10 text-primary px-3 py-2" key={skill}>
+                                                    <span
+                                                        className="badge px-3 py-2"
+                                                        style={{
+                                                            backgroundColor: "#e7f1ff",
+                                                            color: "#0d6efd",
+                                                            fontSize: "0.8rem"
+                                                        }}
+                                                        key={skill}>
                                                         {skill}
                                                     </span>
                                                 ))}

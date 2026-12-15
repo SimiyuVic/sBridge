@@ -35,15 +35,15 @@ const JobCards = ({ allJobs }) => {
                             <div className="card-body d-flex flex-column p-4">
                                 <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
                                     <span
-    className="badge px-3 py-2"
-    style={{
-        backgroundColor: "#e7f1ff",
-        color: "#0d6efd",
-        fontSize: "0.8rem"
-    }}
->
-    {job.employmentType || "Full time"}
-</span>
+                                        className="badge px-3 py-2"
+                                        style={{
+                                            backgroundColor: "#e7f1ff",
+                                            color: "#0d6efd",
+                                            fontSize: "0.8rem"
+                                        }}
+                                    >
+                                        {job.employmentType || "Full time"}
+                                    </span>
                                     <span className={`badge ${isExpired ? "bg-secondary" : "bg-warning"} bg-opacity-10 ${isExpired ? "text-secondary" : "text-warning"} px-2 py-2`}>
                                         <FaCalendarAlt className="me-1" />
                                         {deadlineLabel}
