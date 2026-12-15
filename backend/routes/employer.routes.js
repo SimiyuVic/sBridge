@@ -8,7 +8,8 @@ import {
     getJobApplicants,
     updateApplicationStatus,
     employerJobs,
-    updateJob
+    updateJob,
+    getApplicantCv
 } from "../controllers/employer.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { getMessages, sendMessage } from "../controllers/message.controller.js";
@@ -57,6 +58,11 @@ router.get("/applicant/:applicantId/profile",
     authMiddleware.verifyToken,
     authMiddleware.authorizeRole("employer"),
     getApplicantProfile);
+
+router.get("/applications/:applicationId/cv",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("employer"),
+    getApplicantCv);
 
 router.get("/messages/:applicationId",
     authMiddleware.verifyToken,

@@ -21,6 +21,8 @@ const JobSeekerApplication = () => {
     const [coachLoadingId, setCoachLoadingId] = useState("");
     const [coachInsights, setCoachInsights] = useState({});
     const [coachError, setCoachError] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
+    const [jobSearch, setJobSearch] = useState("");
 
     const fetchApplications = async () => {
         try {
@@ -42,6 +44,17 @@ const JobSeekerApplication = () => {
         fetchApplications();
     }, [backendLink]);
 
+    const filteredApplications = applications.filter((application) => {
+        const matchesStatus =
+            statusFilter === "all" || application.status === statusFilter;
+        const searchable = [
+            application.job?.jobTitle,
+            application.job?.companyName,
+            application.job?.location
+        ].filter(Boolean).join(" ").toLowerCase();
+        return matchesStatus && searchable.includes(jobSearch.trim().toLowerCase());
+    });
+
     const coachApplication = async (applicationId) => {
         try {
             setCoachLoadingId(applicationId);
@@ -55,6 +68,7 @@ const JobSeekerApplication = () => {
                 ...current,
                 [applicationId]: response.data.insight
             }));
+            window.dispatchEvent(new Event("aiUsageChanged"));
         } catch (analysisError) {
             setCoachError(analysisError.response?.data?.message || "Could not generate application coaching.");
         } finally {
@@ -77,6 +91,52 @@ const JobSeekerApplication = () => {
                     </span>
                 )}
             </div>
+
+            {!loading && !error && applications.length > 0 && (
+                <div className="card border-0 shadow-sm rounded-4 p-3 mb-3">
+                    <div className="row g-2 align-items-end">
+                        <div className="col-md-6">
+                            <label htmlFor="application-search" className="form-label small fw-semibold">Search jobs</label>
+                            <input
+                                id="application-search"
+                                type="search"
+                                className="form-control"
+                                placeholder="Job title, company, or location"
+                                value={jobSearch}
+                                onChange={(event) => setJobSearch(event.target.value)}
+                            />
+                        </div>
+                        <div className="col-md-4">
+                            <label htmlFor="application-status" className="form-label small fw-semibold">Application status</label>
+                            <select
+                                id="application-status"
+                                className="form-select"
+                                value={statusFilter}
+                                onChange={(event) => setStatusFilter(event.target.value)}
+                            >
+                                <option value="all">All statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="reviewed">Reviewed</option>
+                                <option value="shortlisted">Shortlisted</option>
+                                <option value="rejected">Rejected</option>
+                                <option value="accepted">Accepted</option>
+                            </select>
+                        </div>
+                        <div className="col-md-2">
+                            <button
+                                type="button"
+                                className="btn btn-outline-secondary w-100"
+                                onClick={() => {
+                                    setStatusFilter("all");
+                                    setJobSearch("");
+                                }}
+                            >
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {loading ? (
                 <div className="card border-0 shadow-sm rounded-4 p-4">
@@ -112,7 +172,24 @@ const JobSeekerApplication = () => {
                 </div>
             ) : (
                 <div className="row g-3">
-                    {applications.map((application) => {
+                    {filteredApplications.length === 0 && (
+                        <div className="col-12">
+                            <div className="card border-0 shadow-sm rounded-4 text-center p-4">
+                                <h6 className="fw-bold mb-1">No applications match these filters</h6>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-primary btn-sm mt-2"
+                                    onClick={() => {
+                                        setStatusFilter("all");
+                                        setJobSearch("");
+                                    }}
+                                >
+                                    Clear filters
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                    {filteredApplications.length > 0 && filteredApplications.map((application) => {
                         const job = application.job;
                         if (!job) return null;
 
@@ -155,7 +232,7 @@ const JobSeekerApplication = () => {
                                             <div className="border-top mt-3 pt-3">
                                                 {application.cv?.url && (
                                                     <a
-                                                        href={application.cv.url}
+                                                        href={`${backendLink}/api/v1/jobseeker/applications/${application._id}/cv`}
                                                         target="_blank"
                                                         rel="noreferrer"
                                                         className="btn btn-outline-danger btn-sm me-2 mb-2"

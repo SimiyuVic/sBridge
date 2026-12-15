@@ -10,7 +10,8 @@ import {
     updateMyProfile,
     deleteSkill,
     deleteProject,
-    getOpportunityBrief
+    getOpportunityBrief,
+    getMyApplicationCv
 } from "../controllers/jobseeker.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { getMessages, sendMessage } from "../controllers/message.controller.js";
@@ -38,6 +39,11 @@ router.get("/applications",
     authMiddleware.verifyToken,
     authMiddleware.authorizeRole("jobseeker"),
     getMyApplications);
+
+router.get("/applications/:applicationId/cv",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("jobseeker"),
+    getMyApplicationCv);
 
 router.get("/profile",
     authMiddleware.verifyToken,

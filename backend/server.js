@@ -9,7 +9,7 @@ import paymentRoutes from "./routes/paymemt.routes.js";
 import darajaRoutes from "./routes/daraja.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import aiRoutes from "./routes/ai.routes.js";
-import cors from "cors"; 
+import cors from "cors";  
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import {

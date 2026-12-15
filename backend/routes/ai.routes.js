@@ -4,11 +4,20 @@ import {
   analyzeApplicant,
   coachApplication,
   summarizeSite,
-  assessJobBeforeApply
+  assessJobBeforeApply,
+  generateJobDraft
 } from "../controllers/ai.controller.js";
 import { aiLimiter } from "../middleware/rate-limit.middleware.js";
 
 const router = express.Router();
+
+router.post(
+  "/employer/jobs/generate",
+  authMiddleware.verifyToken,
+  authMiddleware.authorizeRole("employer"),
+  aiLimiter,
+  generateJobDraft
+);
 
 router.post(
   "/jobseeker/jobs/:jobId/assess",

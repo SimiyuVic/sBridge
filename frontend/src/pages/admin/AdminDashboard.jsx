@@ -142,6 +142,7 @@ const AdminDashboard = () => {
                 { withCredentials: true }
             );
             setAiBrief(response.data.insight);
+            window.dispatchEvent(new Event("aiUsageChanged"));
         } catch (error) {
             setAiError(error.response?.data?.message || "Could not generate the AI site brief.");
         } finally {

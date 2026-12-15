@@ -5,6 +5,7 @@
 // Avoids processing a completed payment twice.
 import Payment from "../models/payment.model.js";
 import Job from "../models/job.model.js";
+import User from "../models/user.model.js";
 
 
 export const handlePaymentCallback = async (req, res) => {
@@ -83,10 +84,12 @@ export const handlePaymentCallback = async (req, res) => {
         payment.status = "failed";
         payment.resultDescription = "Payment amount did not match expected amount";
         await payment.save();
-        await Job.findByIdAndUpdate(payment.jobId, {
-          paymentStatus: "unpaid",
-          isPublished: false
-        });
+        if (payment.jobId) {
+          await Job.findByIdAndUpdate(payment.jobId, {
+            paymentStatus: "unpaid",
+            isPublished: false
+          });
+        }
 
         // Acknowledge the callback after recording the amount mismatch.
         return res.status(200).json({
@@ -105,13 +108,24 @@ export const handlePaymentCallback = async (req, res) => {
       await payment.save();
 
       // Mark the job as paid and publish it after successful payment confirmation.
-      await Job.findByIdAndUpdate(payment.jobId, {
-        paymentStatus: "paid",
-        isPublished: true
-      }, {
-        returnDocument: true,
-        runValidators: true
-      });
+      if (payment.purpose === "ai_subscription" && payment.userId) {
+        await User.findByIdAndUpdate(payment.userId, {
+          $set: {
+            "aiSubscription.status": "active",
+            "aiSubscription.subscribedUntil": new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+            "aiSubscription.provider": "mpesa",
+            "aiSubscription.lastPaymentAt": new Date()
+          }
+        });
+      } else if (payment.jobId) {
+        await Job.findByIdAndUpdate(payment.jobId, {
+          paymentStatus: "paid",
+          isPublished: true
+        }, {
+          returnDocument: true,
+          runValidators: true
+        });
+      }
     } else {
       // Mark the payment as failed because Daraja reported an unsuccessful transaction.
       payment.status = "failed";
@@ -120,10 +134,12 @@ export const handlePaymentCallback = async (req, res) => {
       await payment.save();
 
       // Reset the job's payment status and ensure it remains unpublished.
-      await Job.findByIdAndUpdate(payment.jobId, {
-        paymentStatus: "unpaid",
-        isPublished: false
-      });
+      if (payment.jobId) {
+        await Job.findByIdAndUpdate(payment.jobId, {
+          paymentStatus: "unpaid",
+          isPublished: false
+        });
+      }
     }
 
     // Acknowledge successful callback processing to Daraja.

@@ -5,7 +5,18 @@ const paymentSchema = new mongoose.Schema(
     jobId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Job",
-      required: true
+      required: false,
+      default: null
+    },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null
+    },
+    purpose: {
+      type: String,
+      enum: ["job_posting", "ai_subscription"],
+      default: "job_posting"
     },
 
     phoneNumber: {

@@ -134,9 +134,8 @@ const uploadApplicationCv = (file) =>
     const stream = cloudinary.uploader.upload_stream(
       {
         folder: "applicationCVs",
-        resource_type: "image",
-        format: "pdf",
-        public_id: `${Date.now()}-${originalName.replace(/\.pdf$/i, "").replace(/[^a-z0-9_-]+/gi, "-")}`,
+        resource_type: "raw",
+        public_id: `${Date.now()}-${originalName.replace(/\.pdf$/i, "").replace(/[^a-z0-9_-]+/gi, "-")}.pdf`,
         overwrite: false
       },
       (error, result) => {
@@ -145,7 +144,8 @@ const uploadApplicationCv = (file) =>
           url: result.secure_url,
           publicId: result.public_id,
           originalName,
-          uploadedAt: new Date()
+          uploadedAt: new Date(),
+          resourceType: "raw"
         });
       }
     );
@@ -502,7 +502,7 @@ export const updateMyProfile = async (req, res) => {
     const profile = await User.findByIdAndUpdate(
       req.user._id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     ).select("fullname email phone location avatar role bio skills projects");
 
     return res.status(200).json({
@@ -561,6 +561,40 @@ export const deleteProject = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Could not remove the project"
+    });
+  }
+};
+
+export const getMyApplicationCv = async (req, res) => {
+  try {
+    const application = await Application.findOne({
+      _id: req.params.applicationId,
+      applicant: req.user._id
+    }).select("cv");
+
+    if (!application?.cv?.publicId) {
+      return res.status(404).json({
+        success: false,
+        message: "CV not found"
+      });
+    }
+
+    const resourceType = application.cv.url?.includes("/image/upload/")
+      ? "image"
+      : (application.cv.resourceType || "raw");
+    const deliveryUrl = cloudinary.url(application.cv.publicId, {
+      resource_type: resourceType,
+      secure: true,
+      sign_url: true,
+      format: "pdf"
+    });
+
+    return res.redirect(deliveryUrl);
+  } catch (error) {
+    console.error("CV delivery failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not open the CV"
     });
   }
 };

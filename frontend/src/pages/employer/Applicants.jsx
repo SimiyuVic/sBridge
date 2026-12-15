@@ -25,6 +25,11 @@ const Applicants = () => {
     const [aiLoadingId, setAiLoadingId] = useState("");
     const [aiInsights, setAiInsights] = useState({});
     const [aiError, setAiError] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
+    const [applicantSearch, setApplicantSearch] = useState("");
+    const [jobFilter, setJobFilter] = useState("all");
+    const [todayOnly, setTodayOnly] = useState(false);
+    const [selectedApplication, setSelectedApplication] = useState(null);
 
     const fetchApplicants = async () => {
         try {
@@ -45,6 +50,35 @@ const Applicants = () => {
     useEffect(() => {
         fetchApplicants();
     }, [backendLink]);
+
+    const isToday = (dateValue) => {
+        const date = new Date(dateValue);
+        const today = new Date();
+        return !Number.isNaN(date.getTime())
+            && date.getFullYear() === today.getFullYear()
+            && date.getMonth() === today.getMonth()
+            && date.getDate() === today.getDate();
+    };
+
+    const todayCount = applications.filter((application) => isToday(application.createdAt)).length;
+    const uniqueJobs = [...new Map(applications
+        .filter((application) => application.job)
+        .map((application) => [application.job._id, application.job]))
+        .values()];
+    const filteredApplications = applications.filter((application) => {
+        const matchesStatus = statusFilter === "all" || application.status === statusFilter;
+        const matchesJob = jobFilter === "all" || application.job?._id === jobFilter;
+        const matchesToday = !todayOnly || isToday(application.createdAt);
+        const searchable = [
+            application.applicant?.fullname,
+            application.applicant?.email,
+            application.job?.jobTitle
+        ].filter(Boolean).join(" ").toLowerCase();
+        return matchesStatus
+            && matchesJob
+            && matchesToday
+            && searchable.includes(applicantSearch.trim().toLowerCase());
+    });
 
     const viewProfile = async (applicantId) => {
         try {
@@ -107,6 +141,7 @@ const Applicants = () => {
                 ...current,
                 [applicationId]: response.data.insight
             }));
+            window.dispatchEvent(new Event("aiUsageChanged"));
         } catch (analysisError) {
             setAiError(analysisError.response?.data?.message || "Could not generate the applicant insight.");
         } finally {
@@ -128,8 +163,74 @@ const Applicants = () => {
                         {applications.length} applicant{applications.length === 1 ? "" : "s"}
                     </span>
                 )}
+            </div>
 
-                {selectedProfile !== null && (
+            {!loading && !error && applications.length > 0 && (
+                <div className="card border-0 shadow-sm rounded-4 p-3 mb-3">
+                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <span className="badge bg-success bg-opacity-10 text-success px-3 py-2">
+                            {todayCount} application{todayCount === 1 ? "" : "s"} received today
+                        </span>
+                        <span className="text-muted small">
+                            Showing {filteredApplications.length} of {applications.length}
+                        </span>
+                    </div>
+                    <div className="row g-2">
+                        <div className="col-md-4">
+                            <label htmlFor="applicant-search" className="form-label small fw-semibold">Search applicants</label>
+                            <input
+                                id="applicant-search"
+                                type="search"
+                                className="form-control"
+                                placeholder="Name, email, or job"
+                                value={applicantSearch}
+                                onChange={(event) => setApplicantSearch(event.target.value)}
+                            />
+                        </div>
+                        <div className="col-md-3">
+                            <label htmlFor="applicant-status" className="form-label small fw-semibold">Status</label>
+                            <select
+                                id="applicant-status"
+                                className="form-select"
+                                value={statusFilter}
+                                onChange={(event) => setStatusFilter(event.target.value)}
+                            >
+                                <option value="all">All statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="reviewed">Reviewed</option>
+                                <option value="shortlisted">Shortlisted</option>
+                                <option value="rejected">Rejected</option>
+                                <option value="accepted">Accepted</option>
+                            </select>
+                        </div>
+                        <div className="col-md-3">
+                            <label htmlFor="applicant-job" className="form-label small fw-semibold">Job</label>
+                            <select
+                                id="applicant-job"
+                                className="form-select"
+                                value={jobFilter}
+                                onChange={(event) => setJobFilter(event.target.value)}
+                            >
+                                <option value="all">All jobs</option>
+                                {uniqueJobs.map((job) => (
+                                    <option value={job._id} key={job._id}>{job.jobTitle}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="col-md-2 d-flex align-items-end">
+                            <button
+                                type="button"
+                                className={`btn w-100 ${todayOnly ? "btn-primary" : "btn-outline-primary"}`}
+                                onClick={() => setTodayOnly((current) => !current)}
+                            >
+                                Today
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {selectedProfile !== null && (
                     <div
                         className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
                         style={{ background: "rgba(15, 23, 42, 0.55)", zIndex: 1055 }}
@@ -234,7 +335,167 @@ const Applicants = () => {
                         </div>
                     </div>
                 )}
-            </div>
+
+            {selectedApplication && (
+                <div
+                    className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+                    style={{ background: "rgba(15, 23, 42, 0.55)", zIndex: 1060 }}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Applicant details"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setSelectedApplication(null);
+                    }}
+                >
+                    <div
+                        className="card border-0 shadow-lg rounded-4 w-100"
+                        style={{ maxWidth: 820, maxHeight: "92vh", overflowY: "auto" }}
+                    >
+                        <div className="card-header bg-white border-0 d-flex justify-content-between align-items-center p-4 pb-2">
+                            <div>
+                                <h5 className="fw-bold mb-1">
+                                    {selectedApplication.applicant?.fullname || "Applicant"}
+                                </h5>
+                                <small className="text-primary fw-semibold">
+                                    {selectedApplication.job?.jobTitle}
+                                </small>
+                            </div>
+                            <button
+                                type="button"
+                                className="btn btn-light rounded-circle"
+                                onClick={() => setSelectedApplication(null)}
+                                aria-label="Close applicant details"
+                            >
+                                <FaTimes />
+                            </button>
+                        </div>
+                        <div className="card-body p-4">
+                            <div className="d-flex flex-wrap gap-2 mb-3">
+                                <span className={`badge text-capitalize ${statusStyles[selectedApplication.status] || statusStyles.pending}`}>
+                                    {selectedApplication.status}
+                                </span>
+                                {selectedApplication.preApplicationInsight?.qualificationScore != null && (
+                                    <span className="badge bg-primary bg-opacity-10 text-primary border">
+                                        {selectedApplication.preApplicationInsight.qualificationScore}% pre-apply fit
+                                    </span>
+                                )}
+                                {aiInsights[selectedApplication._id]?.qualificationScore != null && (
+                                    <span className="badge bg-success bg-opacity-10 text-success border">
+                                        {aiInsights[selectedApplication._id].qualificationScore}% AI match
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="d-flex flex-wrap gap-2 mb-4">
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-primary btn-sm"
+                                    onClick={() => viewProfile(selectedApplication.applicant._id)}
+                                >
+                                    <FaEye className="me-2" />
+                                    View profile
+                                </button>
+                                {selectedApplication.cv?.url && (
+                                    <a
+                                        href={`${backendLink}/api/v1/employer/applications/${selectedApplication._id}/cv`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="btn btn-outline-danger btn-sm"
+                                    >
+                                        <FaFilePdf className="me-2" />
+                                        Open CV
+                                    </a>
+                                )}
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-dark btn-sm"
+                                    onClick={() => analyzeApplicant(selectedApplication._id)}
+                                    disabled={aiLoadingId === selectedApplication._id}
+                                >
+                                    <FaRobot className="me-2" />
+                                    {aiLoadingId === selectedApplication._id ? "Analyzing..." : "Run AI review"}
+                                </button>
+                                <Link
+                                    to={`/employer/messages/${selectedApplication._id}`}
+                                    className="btn btn-outline-primary btn-sm"
+                                >
+                                    <FaComment className="me-2" />
+                                    Message
+                                </Link>
+                            </div>
+
+                            {selectedApplication.coverLetter && (
+                                <section className="border rounded-4 p-3 mb-3">
+                                    <h6 className="fw-bold mb-2">Cover letter</h6>
+                                    <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
+                                        {selectedApplication.coverLetter}
+                                    </p>
+                                </section>
+                            )}
+
+                            {aiError && (
+                                <div className="alert alert-warning py-2 small">{aiError}</div>
+                            )}
+
+                            {aiInsights[selectedApplication._id] && (
+                                <section className="border rounded-4 p-3">
+                                    <h6 className="fw-bold mb-3">
+                                        <FaRobot className="text-primary me-2" />
+                                        AI applicant review
+                                    </h6>
+                                    {typeof aiInsights[selectedApplication._id] === "object" ? (
+                                        <>
+                                            {aiInsights[selectedApplication._id].summary && (
+                                                <p className="small text-muted mb-3">
+                                                    {aiInsights[selectedApplication._id].summary}
+                                                </p>
+                                            )}
+                                            {aiInsights[selectedApplication._id].matchedKeywords?.length > 0 && (
+                                                <div className="mb-3">
+                                                    <small className="fw-bold d-block mb-2">Matched keywords</small>
+                                                    <div className="d-flex flex-wrap gap-1">
+                                                        {aiInsights[selectedApplication._id].matchedKeywords.map((keyword) => (
+                                                            <span className="badge bg-success bg-opacity-10 text-success border" key={keyword}>
+                                                                {keyword}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                            {aiInsights[selectedApplication._id].missingKeywords?.length > 0 && (
+                                                <div className="mb-3">
+                                                    <small className="fw-bold d-block mb-2">Gaps or unclear areas</small>
+                                                    <div className="d-flex flex-wrap gap-1">
+                                                        {aiInsights[selectedApplication._id].missingKeywords.map((keyword) => (
+                                                            <span className="badge bg-warning bg-opacity-10 text-dark border" key={keyword}>
+                                                                {keyword}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                            {aiInsights[selectedApplication._id].interviewQuestions?.length > 0 && (
+                                                <div>
+                                                    <small className="fw-bold d-block mb-2">Interview questions</small>
+                                                    <ul className="small text-muted mb-0">
+                                                        {aiInsights[selectedApplication._id].interviewQuestions.map((question, index) => (
+                                                            <li key={`${question}-${index}`}>{question}</li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            )}
+                                        </>
+                                    ) : (
+                                        <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
+                                            {aiInsights[selectedApplication._id]}
+                                        </p>
+                                    )}
+                                </section>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {loading ? (
                 <div className="card border-0 shadow-sm rounded-4 p-4">
@@ -267,7 +528,26 @@ const Applicants = () => {
                 </div>
             ) : (
                 <div className="row g-3">
-                    {applications.map((application) => {
+                    {filteredApplications.length === 0 && (
+                        <div className="col-12">
+                            <div className="card border-0 shadow-sm rounded-4 text-center p-4">
+                                <h6 className="fw-bold mb-2">No applicants match these filters</h6>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-primary btn-sm"
+                                    onClick={() => {
+                                        setStatusFilter("all");
+                                        setApplicantSearch("");
+                                        setJobFilter("all");
+                                        setTodayOnly(false);
+                                    }}
+                                >
+                                    Clear filters
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                    {filteredApplications.length > 0 && filteredApplications.map((application) => {
                         const applicant = application.applicant;
                         const job = application.job;
                         if (!applicant || !job) return null;
@@ -275,40 +555,30 @@ const Applicants = () => {
                         return (
                             <div className="col-12" key={application._id}>
                                 <div className="card border-0 shadow-sm rounded-4">
-                                    <div className="card-body p-4">
-                                        <div className="d-flex flex-column flex-lg-row justify-content-between gap-3">
-                                            <div>
-                                                <h5 className="fw-bold mb-1">{applicant.fullname}</h5>
-                                                <div className="text-primary fw-semibold mb-2">
-                                                    <FaBriefcase className="me-2" />
+                                    <div className="card-body p-3">
+                                        <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                                            <div className="min-w-0">
+                                                <h6 className="fw-bold mb-1 text-truncate">{applicant.fullname}</h6>
+                                                <div className="text-primary small fw-semibold text-truncate">
+                                                    <FaBriefcase className="me-1" />
                                                     {job.jobTitle}
                                                 </div>
-                                                <div className="d-flex flex-wrap gap-3 text-muted small">
-                                                    {applicant.email && (
-                                                        <span><FaEnvelope className="me-1" />{applicant.email}</span>
-                                                    )}
-                                                    {applicant.phone && (
-                                                        <span><FaPhone className="me-1" />{applicant.phone}</span>
-                                                    )}
-                                                    {(applicant.location || job.location) && (
-                                                        <span><FaMapMarkerAlt className="me-1" />{applicant.location || job.location}</span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div className="d-flex align-items-lg-start flex-column align-items-start gap-2">
-                                                <span className={`badge px-3 py-2 text-capitalize ${statusStyles[application.status] || statusStyles.pending}`}>
-                                                    {application.status}
-                                                </span>
-                                                {application.preApplicationInsight?.qualificationScore != null && (
-                                                    <span className="badge bg-primary bg-opacity-10 text-primary border px-3 py-2">
-                                                        {application.preApplicationInsight.qualificationScore}% pre-apply fit
-                                                    </span>
-                                                )}
                                                 <small className="text-muted">
                                                     Applied {new Date(application.createdAt).toLocaleDateString()}
                                                 </small>
+                                            </div>
+                                            <div className="d-flex flex-wrap align-items-center gap-2">
+                                                <span className={`badge text-capitalize ${statusStyles[application.status] || statusStyles.pending}`}>
+                                                    {application.status}
+                                                </span>
+                                                {application.preApplicationInsight?.qualificationScore != null && (
+                                                    <span className="badge bg-primary bg-opacity-10 text-primary border">
+                                                        {application.preApplicationInsight.qualificationScore}% fit
+                                                    </span>
+                                                )}
                                                 <select
-                                                    className="form-select form-select-sm mt-1"
+                                                    className="form-select form-select-sm"
+                                                    style={{ width: 145 }}
                                                     value={application.status}
                                                     disabled={updatingStatusId === application._id}
                                                     aria-label={`Update status for ${applicant.fullname}`}
@@ -322,127 +592,14 @@ const Applicants = () => {
                                                 </select>
                                                 <button
                                                     type="button"
-                                                    className="btn btn-primary btn-sm mt-1"
-                                                    onClick={() => viewProfile(applicant._id)}
+                                                    className="btn btn-primary btn-sm"
+                                                    onClick={() => setSelectedApplication(application)}
                                                 >
                                                     <FaEye className="me-2" />
-                                                    View profile
+                                                    View details
                                                 </button>
-                                                <button
-                                                    type="button"
-                                                    className="btn btn-outline-dark btn-sm mt-1"
-                                                    onClick={() => analyzeApplicant(application._id)}
-                                                    disabled={aiLoadingId === application._id}
-                                                >
-                                                    <FaRobot className="me-2" />
-                                                    {aiLoadingId === application._id ? "Analyzing..." : "AI review"}
-                                                </button>
-                                                <Link
-                                                    to={`/employer/messages/${application._id}`}
-                                                    className="btn btn-outline-primary btn-sm mt-1"
-                                                >
-                                                    <FaComment className="me-2" />
-                                                    Message
-                                                </Link>
                                             </div>
                                         </div>
-                                        {(application.cv?.url || application.coverLetter) && (
-                                            <div className="border-top mt-3 pt-3">
-                                                {application.cv?.url && (
-                                                    <a
-                                                        href={application.cv.url}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="btn btn-outline-danger btn-sm me-2 mb-2"
-                                                    >
-                                                        <FaFilePdf className="me-2" />
-                                                        Open CV
-                                                    </a>
-                                                )}
-                                                {application.coverLetter && (
-                                                    <div className="mt-2">
-                                                        <small className="fw-bold d-block mb-2">Cover letter</small>
-                                                        <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
-                                                            {application.coverLetter}
-                                                        </p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-                                        {aiError && (
-                                            <div className="alert alert-warning mt-3 mb-0 py-2 small">
-                                                {aiError}
-                                            </div>
-                                        )}
-                                        {aiInsights[application._id] && (
-                                            <div className="border-top mt-3 pt-3">
-                                                <div className="d-flex align-items-center gap-2 mb-2">
-                                                    <FaRobot className="text-primary" />
-                                                    <small className="fw-bold">AI applicant review</small>
-                                                    <small className="text-muted">Guidance only</small>
-                                                </div>
-                                                {typeof aiInsights[application._id] === "object" ? (
-                                                    <>
-                                                        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                                            <span className="badge bg-primary px-3 py-2">
-                                                                {aiInsights[application._id].qualificationScore}% match
-                                                            </span>
-                                                            <span className="badge bg-light text-dark border text-capitalize">
-                                                                {aiInsights[application._id].qualification} fit
-                                                            </span>
-                                                            {aiInsights[application._id].interviewRecommendation && (
-                                                                <span className="badge bg-success bg-opacity-10 text-success">
-                                                                    {aiInsights[application._id].interviewRecommendation.replaceAll("_", " ")}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        {aiInsights[application._id].summary && (
-                                                            <p className="small text-muted mb-3">
-                                                                {aiInsights[application._id].summary}
-                                                            </p>
-                                                        )}
-                                                        {aiInsights[application._id].matchedKeywords?.length > 0 && (
-                                                            <div className="mb-3">
-                                                                <small className="fw-bold d-block mb-2">Matched keywords</small>
-                                                                <div className="d-flex flex-wrap gap-1">
-                                                                    {aiInsights[application._id].matchedKeywords.map((keyword) => (
-                                                                        <span className="badge bg-success bg-opacity-10 text-success border" key={keyword}>
-                                                                            {keyword}
-                                                                        </span>
-                                                                    ))}
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                        {aiInsights[application._id].missingKeywords?.length > 0 && (
-                                                            <div className="mb-3">
-                                                                <small className="fw-bold d-block mb-2">Gaps or unclear areas</small>
-                                                                <div className="d-flex flex-wrap gap-1">
-                                                                    {aiInsights[application._id].missingKeywords.map((keyword) => (
-                                                                        <span className="badge bg-warning bg-opacity-10 text-dark border" key={keyword}>
-                                                                            {keyword}
-                                                                        </span>
-                                                                    ))}
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                        {aiInsights[application._id].interviewQuestions?.length > 0 && (
-                                                            <div>
-                                                                <small className="fw-bold d-block mb-2">Interview questions</small>
-                                                                <ul className="small text-muted mb-0">
-                                                                    {aiInsights[application._id].interviewQuestions.map((question, index) => (
-                                                                        <li key={`${question}-${index}`}>{question}</li>
-                                                                    ))}
-                                                                </ul>
-                                                            </div>
-                                                        )}
-                                                    </>
-                                                ) : (
-                                                    <p className="small text-muted mb-0" style={{ whiteSpace: "pre-line" }}>
-                                                        {aiInsights[application._id]}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
                             </div>

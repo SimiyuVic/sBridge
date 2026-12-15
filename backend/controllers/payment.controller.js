@@ -126,3 +126,57 @@ export const initiatePayment = async (req, res) => {
     });
   }
 };
+
+export const initiateAiSubscription = async (req, res) => {
+  let payment;
+
+  try {
+    const { user } = req;
+    const { phoneNumber } = req.body;
+
+    if (!phoneNumber) {
+      return res.status(400).json({
+        success: false,
+        message: "Phone number is required"
+      });
+    }
+
+    const amount = Number(process.env.AI_SUBSCRIPTION_FEE);
+    const configuredAmount = Number.isInteger(amount) && amount >= 1 ? amount : 500;
+
+    payment = await Payment.create({
+      userId: user._id,
+      phoneNumber,
+      amount: configuredAmount,
+      purpose: "ai_subscription",
+      status: "pending"
+    });
+
+    const result = await initiateStkPush({
+      phoneNumber,
+      jobId: `ai-${user._id}`
+    });
+
+    payment.checkoutRequestId = result.CheckoutRequestID;
+    payment.merchantRequestId = result.MerchantRequestID;
+    await payment.save();
+
+    return res.status(200).json({
+      success: true,
+      message: result.CustomerMessage || "AI subscription payment initiated",
+      paymentId: payment._id,
+      amount: configuredAmount
+    });
+  } catch (error) {
+    console.error("AI subscription payment failed:", error.message);
+    if (payment && !payment.checkoutRequestId) {
+      payment.status = "failed";
+      payment.resultDescription = "STK Push initiation failed";
+      await payment.save().catch(() => {});
+    }
+    return res.status(502).json({
+      success: false,
+      message: "Could not initiate AI subscription payment"
+    });
+  }
+};

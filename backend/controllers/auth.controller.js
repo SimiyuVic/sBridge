@@ -144,7 +144,8 @@ export const loginUser = async (req, res) => {
         phone: user.phone,
         location: user.location,
         avatar: user.avatar,
-        role: user.role
+        role: user.role,
+        aiSubscription: user.aiSubscription
       }
     });
   } catch (error) {

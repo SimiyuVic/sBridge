@@ -116,6 +116,7 @@ const JobDetails = () => {
                 { withCredentials: true }
             );
             setPreApplyInsight(response.data.insight);
+            window.dispatchEvent(new Event("aiUsageChanged"));
         } catch (insightError) {
             setPreApplyError(
                 insightError.response?.data?.message ||

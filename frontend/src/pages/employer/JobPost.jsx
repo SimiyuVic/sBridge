@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { FaRobot } from "react-icons/fa";
 
 const JobPost = () => {
 
@@ -16,6 +17,7 @@ const JobPost = () => {
     const [requiredSkillInput, setRequiredSkillInput] = useState("");
     const [requiredSkills, setRequiredSkills] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [generating, setGenerating] = useState(false);
 
     const backendLink = useSelector((state) => state.prod.link);
     const redirect = useNavigate();
@@ -55,6 +57,38 @@ const JobPost = () => {
         }
     }
 
+    const generateJobDraft = async () => {
+        if (!jobTitle.trim()) {
+            toast.error("Enter a job title first");
+            return;
+        }
+        try {
+            setGenerating(true);
+            const response = await axios.post(
+                `${backendLink}/api/v1/ai/employer/jobs/generate`,
+                {
+                    jobTitle,
+                    location,
+                    employmentType,
+                    experience,
+                    notes: `${jobDescription}\n${jobRequirements}`
+                },
+                { withCredentials: true }
+            );
+            const draft = response.data.draft || {};
+            setDecription(draft.jobDescription || jobDescription);
+            setRequirements(draft.jobRequirements || jobRequirements);
+            setRequiredSkills(draft.requiredSkills || requiredSkills);
+            if (draft.experience) setExperience(draft.experience);
+            window.dispatchEvent(new Event("aiUsageChanged"));
+            toast.success("AI job draft generated");
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Could not generate an AI job draft");
+        } finally {
+            setGenerating(false);
+        }
+    };
+
     return (
         <div className="p-3">
             <div className="mb-4">
@@ -66,6 +100,17 @@ const JobPost = () => {
 
             <form onSubmit={createJob}>
                 <div className="border rounded-3 p-3">
+                    <div className="d-flex justify-content-end mb-3">
+                        <button
+                            type="button"
+                            className="btn btn-outline-dark"
+                            onClick={generateJobDraft}
+                            disabled={generating}
+                        >
+                            <FaRobot className="me-2" />
+                            {generating ? "Generating draft..." : "Generate job with AI"}
+                        </button>
+                    </div>
                     <div className="mb-3">
                         <label className="form-label">Job Title</label>
                         <input

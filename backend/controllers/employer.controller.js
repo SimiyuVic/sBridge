@@ -10,6 +10,7 @@ import {
 } from "../services/mail.service.js";
 import { createNotification } from "./notification.controller.js";
 import { writeAudit } from "../services/security.service.js";
+import { cloudinary } from "../utils/cloudinary.js";
 
 export const createUser = async (req, res) => {
   try {
@@ -397,6 +398,49 @@ export const getJobApplicants = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Could not load applicants"
+    });
+  }
+};
+
+export const getApplicantCv = async (req, res) => {
+  try {
+    const application = await Application.findOne({
+      _id: req.params.applicationId,
+      employer: req.user._id
+    }).select("cv");
+
+    if (!application?.cv?.publicId) {
+      return res.status(404).json({
+        success: false,
+        message: "CV not found"
+      });
+    }
+
+    const resourceType = application.cv.url?.includes("/image/upload/")
+      ? "image"
+      : (application.cv.resourceType || "raw");
+    const deliveryUrl = cloudinary.url(application.cv.publicId, {
+      resource_type: resourceType,
+      secure: true,
+      sign_url: true,
+      format: "pdf"
+    });
+
+    await writeAudit({
+      req,
+      actor: req.user._id,
+      action: "application.cv_opened",
+      targetType: "application",
+      targetId: String(application._id),
+      result: "success"
+    });
+
+    return res.redirect(deliveryUrl);
+  } catch (error) {
+    console.error("Applicant CV delivery failed:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Could not open the CV"
     });
   }
 };

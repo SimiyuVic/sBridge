@@ -108,6 +108,40 @@ const userSchema = new mongoose.Schema({
             }
         }],
         default: []
+    },
+    aiSubscription: {
+        type: {
+            status: {
+                type: String,
+                enum: ["trial", "active", "expired", "cancelled"],
+                default: "trial"
+            },
+            trialUsesRemaining: {
+                type: Number,
+                default: 5,
+                min: 0
+            },
+            subscribedUntil: {
+                type: Date,
+                default: null
+            },
+            provider: {
+                type: String,
+                enum: ["mpesa", "manual", ""],
+                default: ""
+            },
+            lastPaymentAt: {
+                type: Date,
+                default: null
+            }
+        },
+        default: () => ({
+            status: "trial",
+            trialUsesRemaining: 5,
+            subscribedUntil: null,
+            provider: "",
+            lastPaymentAt: null
+        })
     }
 }, { timestamps: true });
 

@@ -62,6 +62,11 @@ const applicationSchema = new mongoose.Schema(
       uploadedAt: {
         type: Date,
         default: null
+      },
+      resourceType: {
+        type: String,
+        enum: ["raw", "image"],
+        default: "raw"
       }
     },
     preApplicationInsight: {

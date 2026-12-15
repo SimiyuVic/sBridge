@@ -56,8 +56,61 @@ const sendGroqError = (res, error) => {
   });
 };
 
+const consumeAiUse = async (req, res) => {
+  const user = await User.findById(req.user._id).select("aiSubscription");
+  const subscription = user?.aiSubscription || {
+    status: "trial",
+    trialUsesRemaining: 5,
+    subscribedUntil: null
+  };
+
+  if (
+    subscription.status === "active" &&
+    subscription.subscribedUntil &&
+    new Date(subscription.subscribedUntil) > new Date()
+  ) {
+    return { allowed: true };
+  }
+
+  if (Number(subscription.trialUsesRemaining) > 0) {
+    return {
+      allowed: true,
+      trialUsePending: true
+    };
+  }
+
+  return {
+    allowed: false,
+    message: "You have used all 5 free AI trials. Subscribe for monthly AI access."
+  };
+};
+
+const chargeSuccessfulAiUse = async (req, usage) => {
+  if (!usage.trialUsePending) return null;
+
+  const updated = await User.findOneAndUpdate(
+    {
+      _id: req.user._id,
+      "aiSubscription.status": "trial",
+      "aiSubscription.trialUsesRemaining": { $gt: 0 }
+    },
+    { $inc: { "aiSubscription.trialUsesRemaining": -1 } },
+    { returnDocument: "after" }
+  ).select("aiSubscription");
+
+  return updated?.aiSubscription?.trialUsesRemaining ?? null;
+};
+
 export const assessJobBeforeApply = async (req, res) => {
   try {
+    const usage = await consumeAiUse(req, res);
+    if (!usage.allowed) {
+      return res.status(402).json({
+        success: false,
+        code: "AI_SUBSCRIPTION_REQUIRED",
+        message: usage.message
+      });
+    }
     const job = await Job.findById(req.params.jobId).select(
       "jobTitle companyName location employmentType experience jobDescription jobRequirements requiredSkills deadline isPublished paymentStatus"
     );
@@ -139,9 +192,11 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
       Math.max(0, Number(parsed.qualificationScore) || 0)
     );
     const allowedQualifications = ["strong", "partial", "low"];
+    const trialUsesRemaining = await chargeSuccessfulAiUse(req, usage);
 
     return res.status(200).json({
       success: true,
+      trialUsesRemaining,
       insight: {
         qualificationScore,
         qualification: allowedQualifications.includes(parsed.qualification)
@@ -165,6 +220,14 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
 
 export const analyzeApplicant = async (req, res) => {
   try {
+    const usage = await consumeAiUse(req, res);
+    if (!usage.allowed) {
+      return res.status(402).json({
+        success: false,
+        code: "AI_SUBSCRIPTION_REQUIRED",
+        message: usage.message
+      });
+    }
     const application = await Application.findOne({
       _id: req.params.applicationId,
       employer: req.user._id
@@ -253,9 +316,11 @@ Weight explicit skill tags and job requirements most heavily. Match keywords onl
         ? parsed.interviewQuestions.slice(0, 5).map(String)
         : []
     };
+    const trialUsesRemaining = await chargeSuccessfulAiUse(req, usage);
 
     return res.status(200).json({
       success: true,
+      trialUsesRemaining,
       insight,
       disclaimer: "AI-assisted guidance only; the employer makes all hiring decisions."
     });
@@ -264,8 +329,83 @@ Weight explicit skill tags and job requirements most heavily. Match keywords onl
   }
 };
 
+export const generateJobDraft = async (req, res) => {
+  try {
+    const usage = await consumeAiUse(req, res);
+    if (!usage.allowed) {
+      return res.status(402).json({
+        success: false,
+        code: "AI_SUBSCRIPTION_REQUIRED",
+        message: usage.message
+      });
+    }
+
+    const promptData = {
+      jobTitle: String(req.body.jobTitle || "").trim().slice(0, 150),
+      location: String(req.body.location || "").trim().slice(0, 150),
+      employmentType: String(req.body.employmentType || "").trim().slice(0, 100),
+      experience: String(req.body.experience || "").trim().slice(0, 100),
+      notes: String(req.body.notes || "").trim().slice(0, 3000)
+    };
+
+    if (!promptData.jobTitle) {
+      return res.status(400).json({
+        success: false,
+        message: "Job title is required"
+      });
+    }
+
+    const rawInsight = await generateGroqInsight({
+      systemPrompt:
+        "You draft inclusive, realistic job descriptions for employers. Do not invent company benefits or protected details. Return only valid JSON.",
+      userPrompt:
+        `Create a structured job draft. Return exactly:
+{
+  "jobDescription": "5 to 8 sentences",
+  "jobRequirements": "clear concise bullet-style plain text",
+  "requiredSkills": ["skill or keyword", "skill or keyword"],
+  "experience": "a suitable experience label"
+}
+Use the supplied role context and keep skills evidence-focused.\n\nDATA:\n${JSON.stringify(promptData)}`,
+      maxTokens: 700
+    });
+
+    const parsed = parseJsonInsight(rawInsight);
+    if (!parsed) {
+      return res.status(502).json({
+        success: false,
+        message: "AI job draft was not usable"
+      });
+    }
+    const trialUsesRemaining = await chargeSuccessfulAiUse(req, usage);
+
+    return res.status(200).json({
+      success: true,
+      trialUsesRemaining,
+      draft: {
+        jobDescription: String(parsed.jobDescription || "").slice(0, 5000),
+        jobRequirements: String(parsed.jobRequirements || "").slice(0, 5000),
+        requiredSkills: Array.isArray(parsed.requiredSkills)
+          ? parsed.requiredSkills.slice(0, 20).map((item) => String(item).trim()).filter(Boolean)
+          : [],
+        experience: String(parsed.experience || promptData.experience).slice(0, 100)
+      }
+    });
+  } catch (error) {
+    return sendGroqError(res, error);
+  }
+};
+
 export const coachApplication = async (req, res) => {
   try {
+    const usage = await consumeAiUse(req, res);
+    if (!usage.allowed) {
+      return res.status(402).json({
+        success: false,
+        code: "AI_SUBSCRIPTION_REQUIRED",
+        message: usage.message
+      });
+    }
     const application = await Application.findOne({
       _id: req.params.applicationId,
       applicant: req.user._id
@@ -310,9 +450,11 @@ export const coachApplication = async (req, res) => {
         "You coach job seekers to improve applications. Use only supplied data, avoid guarantees, and do not claim to know employer decisions. Give actionable, respectful, and concise guidance.",
       userPrompt: `Return 4 short sections: "What fits", "Skills to emphasize", "Missing evidence", and "Next actions". Then end with one sentence about application status. DATA:\n${JSON.stringify(promptData)}`
     });
+    const trialUsesRemaining = await chargeSuccessfulAiUse(req, usage);
 
     return res.status(200).json({
       success: true,
+      trialUsesRemaining,
       insight
     });
   } catch (error) {
@@ -322,6 +464,14 @@ export const coachApplication = async (req, res) => {
 
 export const summarizeSite = async (req, res) => {
   try {
+    const usage = await consumeAiUse(req, res);
+    if (!usage.allowed) {
+      return res.status(402).json({
+        success: false,
+        code: "AI_SUBSCRIPTION_REQUIRED",
+        message: usage.message
+      });
+    }
     const [
       jobSeekers,
       employers,
@@ -369,9 +519,11 @@ export const summarizeSite = async (req, res) => {
         "You summarize a job platform for an administrator. Use only the supplied metrics. Do not expose or invent personal data. Prioritize concrete observations and operational next steps.",
       userPrompt: `Return 3 short sections: "Platform health", "Potential concerns", and "Recommended next actions". DATA:\n${JSON.stringify(promptData)}`
     });
+    const trialUsesRemaining = await chargeSuccessfulAiUse(req, usage);
 
     return res.status(200).json({
       success: true,
+      trialUsesRemaining,
       insight,
       metrics: promptData
     });
