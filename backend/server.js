@@ -12,25 +12,34 @@ import aiRoutes from "./routes/ai.routes.js";
 import cors from "cors";  
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
+import hpp from "hpp";
 import {
   issueAndVerifyCsrf,
-  verifyAllowedOrigin
+  verifyAllowedOrigin,
+  preventSensitiveCaching,
+  sanitizeMongoKeys
 } from "./middleware/security.middleware.js";
 import {
-  globalLimiter
+  globalLimiter,
+  callbackLimiter
 } from "./middleware/rate-limit.middleware.js";
 
 dotenv.config(); // allows us to process environment variables
 //create an instance of express
 const app = express();
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(helmet());
 app.use(cookieParser());
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: false, limit: "1mb" }));
+app.use(hpp());
+app.use(sanitizeMongoKeys);
 app.use(globalLimiter);
 app.use(verifyAllowedOrigin);
 app.use(issueAndVerifyCsrf);
+app.use("/api/v1/auth", preventSensitiveCaching);
+app.use("/api/v1/mpesa", preventSensitiveCaching);
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -47,6 +56,9 @@ app.use(
     credentials: true,
   }),
 ); 
+
+app.use("/api/v1/mpesa/callback", callbackLimiter);
+app.use("/api/v1/daraja/callback", callbackLimiter);
 
 const MYPORT = process.env.PORT;
 
@@ -69,6 +81,20 @@ app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/ai", aiRoutes);
 
 app.use((error, req, res, next) => {
+  if (error?.type === "entity.parse.failed") {
+    return res.status(400).json({
+      success: false,
+      message: "Malformed JSON request"
+    });
+  }
+
+  if (error?.message === "CORS origin is not allowed") {
+    return res.status(403).json({
+      success: false,
+      message: "Request origin is not allowed"
+    });
+  }
+
   if (error?.name === "MulterError") {
     const message =
       error.code === "LIMIT_FILE_SIZE"

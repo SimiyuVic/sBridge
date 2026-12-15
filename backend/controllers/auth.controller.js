@@ -5,7 +5,8 @@ import Job from "../models/job.model.js";
 import crypto from "crypto";
 import {
   sendPasswordResetEmail,
-  sendVerificationEmail
+  sendVerificationEmail,
+  sendContactMessageEmail
 } from "../services/mail.service.js";
 import Session from "../models/session.model.js";
 import { generateToken, hashToken, writeAudit } from "../services/security.service.js";
@@ -39,6 +40,19 @@ export const loginUser = async (req, res) => {
       return res.status(401).json({
         success: false,
         message: "Invalid Credentials",
+      });
+    }
+    if (user.isSuspended) {
+      await writeAudit({
+        req,
+        actor: user._id,
+        action: "auth.login",
+        result: "blocked",
+        details: { reason: "account_suspended" }
+      });
+      return res.status(403).json({
+        success: false,
+        message: "This account has been suspended"
       });
     }
 
@@ -509,6 +523,47 @@ export const resendEmailVerification = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Could not resend verification email"
+    });
+  }
+};
+
+export const sendContactMessage = async (req, res) => {
+  try {
+    const name = String(req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const phone = String(req.body.phone || "").trim();
+    const message = String(req.body.message || "").trim();
+
+    if (!name || !email || !phone || !message) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, email, phone, and message are required"
+      });
+    }
+    if (name.length > 100 || phone.length > 30 || message.length > 5000) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more contact fields are too long"
+      });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid email address"
+      });
+    }
+
+    await sendContactMessageEmail({ name, email, phone, message });
+
+    return res.status(200).json({
+      success: true,
+      message: "Your message has been sent"
+    });
+  } catch (error) {
+    console.error("Contact message failed:", error.message);
+    return res.status(502).json({
+      success: false,
+      message: "Could not send your message"
     });
   }
 };

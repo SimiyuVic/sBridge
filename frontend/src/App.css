@@ -1,4 +1,60 @@
 
+:root {
+    --skillbridge-navy: #102b4e;
+    --skillbridge-blue: #315f84;
+    --skillbridge-accent: #66a3bf;
+    --skillbridge-soft-blue: #edf4f8;
+    --skillbridge-page: #f4f7fa;
+    --skillbridge-text: #1c2b3a;
+    --skillbridge-muted: #68788a;
+}
+
+.btn-primary,
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    background-color: var(--skillbridge-blue) !important;
+    border-color: var(--skillbridge-blue) !important;
+}
+
+.btn-outline-primary,
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active {
+    color: var(--skillbridge-blue) !important;
+    border-color: var(--skillbridge-blue) !important;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active {
+    color: #fff !important;
+    background-color: var(--skillbridge-blue) !important;
+}
+
+.text-primary {
+    color: var(--skillbridge-blue) !important;
+}
+
+.bg-primary {
+    background-color: var(--skillbridge-blue) !important;
+}
+
+.public-navbar {
+    background: #fff;
+    border-bottom: 1px solid #e8eef3;
+}
+
+.public-navbar .nav-link {
+    color: #52677a;
+    font-weight: 600;
+}
+
+.public-navbar .nav-link:hover,
+.public-navbar .nav-link.active {
+    color: var(--skillbridge-blue);
+}
+
 .layout {
     display: flex;
     gap: 18px;
@@ -12,7 +68,7 @@
     flex-shrink: 0;
     min-height: calc(100vh - 36px);
     padding: 18px 14px;
-    background: linear-gradient(180deg, #102b4e 0%, #153f67 100%);
+    background: #153f67;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 18px;
     box-shadow: 0 16px 40px rgba(20, 48, 78, 0.16);
@@ -24,7 +80,7 @@
 }
 
 .dashboard-shell-header {
-    background: linear-gradient(135deg, #66a3bf 0%, #4f86a5 100%);
+    background: #66a3bf;
     border-radius: 16px !important;
     box-shadow: 0 12px 30px rgba(56, 100, 130, 0.14);
 }

@@ -11,6 +11,7 @@ import {
     FaArrowRight,
     FaWifi
 } from "react-icons/fa";
+import Pagination from "../components/Pagination";
 
 
 const AllJobs = () => {
@@ -18,6 +19,7 @@ const AllJobs = () => {
     const backendLink = useSelector((state)=>state.prod.link);
     const [search, setSearch] = useState("");
     const [location, setLocation] = useState("");
+    const [employmentFilter, setEmploymentFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
     const [jobs, setJobs] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -72,6 +74,9 @@ const AllJobs = () => {
         const jobLocation = job.location?.toLowerCase() || "";
         const searchTerm = search.trim().toLowerCase();
         const locationTerm = location.trim().toLowerCase();
+        const matchesEmployment =
+            employmentFilter === "all" ||
+            job.employmentType?.toLowerCase() === employmentFilter.toLowerCase();
 
         const searchMatch =
             companyName.includes(searchTerm) ||
@@ -79,7 +84,7 @@ const AllJobs = () => {
 
         const locationMatch =
             jobLocation.includes(locationTerm);
-        return searchMatch && locationMatch;
+        return searchMatch && locationMatch && matchesEmployment;
     });
 
     // Calculate indexes for pagination
@@ -113,6 +118,7 @@ const AllJobs = () => {
     const clearFilters = () => {
         setSearch("");
         setLocation("");
+        setEmploymentFilter("all");
         setCurrentPage(1);
     };
 
@@ -132,18 +138,14 @@ const AllJobs = () => {
 
     return (
         <main className="bg-light min-vh-100">
-            <section className="bg-primary text-white py-4 py-md-5">
+            <section className="border-bottom bg-white">
                 <div className="container">
-                    <div className="d-flex align-items-center gap-3">
-                        <div className="bg-white bg-opacity-10 rounded-3 p-3 d-none d-sm-block">
-                            <FaBriefcase size={28} />
-                        </div>
-                        <div>
-                            <h1 className="h3 fw-bold mb-1">Find your next opportunity</h1>
-                            <p className="mb-0 text-white-50">
-                                Explore roles from companies across Kenya.
-                            </p>
-                        </div>
+                    <div className="py-4 py-md-5">
+                        <p className="text-primary fw-bold small mb-2">Explore opportunities</p>
+                        <h1 className="h2 fw-bold mb-2">Find work that matches your direction</h1>
+                        <p className="text-muted mb-0">
+                            Search published roles, compare requirements, and prepare your application.
+                        </p>
                     </div>
                 </div>
             </section>
@@ -199,6 +201,27 @@ const AllJobs = () => {
                                                 }}
                                             />
                                         </div>
+                                    </div>
+                                    <div className="mb-4">
+                                        <label htmlFor="employment-filter" className="form-label small fw-semibold">
+                                            Employment type
+                                        </label>
+                                        <select
+                                            id="employment-filter"
+                                            className="form-select"
+                                            value={employmentFilter}
+                                            onChange={(event) => {
+                                                setEmploymentFilter(event.target.value);
+                                                setCurrentPage(1);
+                                            }}
+                                        >
+                                            <option value="all">All types</option>
+                                            <option value="Full-time">Full-time</option>
+                                            <option value="Part-time">Part-time</option>
+                                            <option value="Contract">Contract</option>
+                                            <option value="Internship">Internship</option>
+                                            <option value="Temporary">Temporary</option>
+                                        </select>
                                     </div>
 
                                     <button
@@ -279,33 +302,13 @@ const AllJobs = () => {
                             <>
                                 <JobCards allJobs={currentJobs} />
 
-                                {totalPages > 1 && (
-                                    <nav className="d-flex flex-wrap justify-content-center align-items-center gap-3 my-4" aria-label="Job results pagination">
-                                        <button
-                                            type="button"
-                                            className="btn btn-outline-primary"
-                                            onClick={previousPage}
-                                            disabled={currentPage === 1}
-                                        >
-                                            <FaArrowLeft className="me-2" />
-                                            Previous
-                                        </button>
-
-                                        <span className="fw-semibold small">
-                                            Page {currentPage} of {totalPages}
-                                        </span>
-
-                                        <button
-                                            type="button"
-                                            className="btn btn-outline-primary"
-                                            onClick={nextPage}
-                                            disabled={currentPage === totalPages}
-                                        >
-                                            Next
-                                            <FaArrowRight className="ms-2" />
-                                        </button>
-                                    </nav>
-                                )}
+                                <Pagination
+                                    currentPage={currentPage}
+                                    totalPages={totalPages}
+                                    onPageChange={(page) => {
+                                        if (page >= 1 && page <= totalPages) setCurrentPage(page);
+                                    }}
+                                />
                             </>
                         )}
                     </section>

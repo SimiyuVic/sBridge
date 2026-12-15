@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import axios from "axios";
 import { FaBriefcase, FaMapMarkerAlt, FaCalendarAlt, FaWifi, FaComment, FaRobot, FaFilePdf } from "react-icons/fa";
 import { Link } from "react-router-dom";
+import Pagination from "../../components/Pagination";
 
 const statusStyles = {
     pending: "bg-warning bg-opacity-10 text-warning",
@@ -23,6 +24,8 @@ const JobSeekerApplication = () => {
     const [coachError, setCoachError] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [jobSearch, setJobSearch] = useState("");
+    const [currentPage, setCurrentPage] = useState(1);
+    const applicationsPerPage = 8;
 
     const fetchApplications = async () => {
         try {
@@ -54,6 +57,11 @@ const JobSeekerApplication = () => {
         ].filter(Boolean).join(" ").toLowerCase();
         return matchesStatus && searchable.includes(jobSearch.trim().toLowerCase());
     });
+    const applicationTotalPages = Math.ceil(filteredApplications.length / applicationsPerPage);
+    const paginatedApplications = filteredApplications.slice(
+        (currentPage - 1) * applicationsPerPage,
+        currentPage * applicationsPerPage
+    );
 
     const coachApplication = async (applicationId) => {
         try {
@@ -103,7 +111,10 @@ const JobSeekerApplication = () => {
                                 className="form-control"
                                 placeholder="Job title, company, or location"
                                 value={jobSearch}
-                                onChange={(event) => setJobSearch(event.target.value)}
+                                onChange={(event) => {
+                                    setJobSearch(event.target.value);
+                                    setCurrentPage(1);
+                                }}
                             />
                         </div>
                         <div className="col-md-4">
@@ -112,7 +123,10 @@ const JobSeekerApplication = () => {
                                 id="application-status"
                                 className="form-select"
                                 value={statusFilter}
-                                onChange={(event) => setStatusFilter(event.target.value)}
+                                onChange={(event) => {
+                                    setStatusFilter(event.target.value);
+                                    setCurrentPage(1);
+                                }}
                             >
                                 <option value="all">All statuses</option>
                                 <option value="pending">Pending</option>
@@ -171,6 +185,7 @@ const JobSeekerApplication = () => {
                     </Link>
                 </div>
             ) : (
+                <>
                 <div className="row g-3">
                     {filteredApplications.length === 0 && (
                         <div className="col-12">
@@ -189,7 +204,7 @@ const JobSeekerApplication = () => {
                             </div>
                         </div>
                     )}
-                    {filteredApplications.length > 0 && filteredApplications.map((application) => {
+                    {paginatedApplications.map((application) => {
                         const job = application.job;
                         if (!job) return null;
 
@@ -288,6 +303,12 @@ const JobSeekerApplication = () => {
                         );
                     })}
                 </div>
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={applicationTotalPages}
+                    onPageChange={(page) => setCurrentPage(page)}
+                />
+                </>
             )}
         </div>
     );

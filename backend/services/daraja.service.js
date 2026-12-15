@@ -194,3 +194,61 @@ export async function initiateStkPush({ phoneNumber, jobId, amount: amountOverri
   // Return Daraja's response containing details such as the CheckoutRequestID and MerchantRequestID.
   return data;
 }
+
+export async function queryStkPushStatus({ checkoutRequestId }) {
+  if (!checkoutRequestId) {
+    throw new Error("CheckoutRequestID is required");
+  }
+
+  const shortcode = process.env.DARAJA_SHORTCODE;
+  const passkey = process.env.DARAJA_PASSKEY;
+  if (!shortcode || !passkey || !BASE_URL) {
+    throw new Error("Missing Daraja STK query configuration");
+  }
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date());
+  const getPart = (type) => parts.find((part) => part.type === type)?.value;
+  const timestamp =
+    getPart("year") +
+    getPart("month") +
+    getPart("day") +
+    getPart("hour") +
+    getPart("minute") +
+    getPart("second");
+  const password = Buffer
+    .from(`${shortcode}${passkey}${timestamp}`)
+    .toString("base64");
+  const accessToken = await getAccessToken();
+
+  const response = await fetch(
+    `${BASE_URL}/mpesa/stkpushquery/v1/query`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        BusinessShortCode: shortcode,
+        Password: password,
+        Timestamp: timestamp,
+        CheckoutRequestID: checkoutRequestId
+      })
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.errorMessage || "Daraja status query failed");
+  }
+  return data;
+}

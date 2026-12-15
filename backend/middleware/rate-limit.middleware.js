@@ -53,3 +53,19 @@ export const uploadLimiter = rateLimit({
   legacyHeaders: false,
   handler: tooManyRequests("Upload limit reached. Please try again later.")
 });
+
+export const callbackLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: tooManyRequests("Too many payment callbacks.")
+});
+
+export const statusQueryLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: tooManyRequests("Too many status requests.")
+});

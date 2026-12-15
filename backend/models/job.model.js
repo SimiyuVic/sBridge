@@ -66,6 +66,16 @@ const jobSchema = new mongoose.Schema(
     }
 );
 
+jobSchema.index({
+    jobTitle: "text",
+    companyName: "text",
+    location: "text",
+    jobDescription: "text",
+    jobRequirements: "text",
+    employmentType: "text",
+    requiredSkills: "text"
+});
+
 const Job = mongoose.model("Job", jobSchema);
 
 export default Job;

@@ -3,11 +3,16 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
+import Pagination from "../../components/Pagination";
 
 const Jobs = () => {
 
     const [jobs, setJobs] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
+    const jobsPerPage = 10;
 
     const backendLink = useSelector((state) => state.prod.link);
 
@@ -41,6 +46,25 @@ const Jobs = () => {
 
     }, [backendLink]);
 
+    const filteredJobs = jobs.filter((job) => {
+        const matchesSearch = [
+            job.jobTitle,
+            job.companyName,
+            job.location,
+            job.employmentType
+        ].filter(Boolean).join(" ").toLowerCase().includes(search.trim().toLowerCase());
+        const matchesStatus =
+            statusFilter === "all"
+            || (statusFilter === "published" && job.isPublished)
+            || (statusFilter === "unpublished" && !job.isPublished);
+        return matchesSearch && matchesStatus;
+    });
+    const filteredTotalPages = Math.ceil(filteredJobs.length / jobsPerPage);
+    const paginatedJobs = filteredJobs.slice(
+        (currentPage - 1) * jobsPerPage,
+        currentPage * jobsPerPage
+    );
+
 
     return (
         <div className="p-3">
@@ -52,7 +76,6 @@ const Jobs = () => {
                     View and manage job opportunities posted on SkillBridge.
                 </p>
             </div>
-
             {/* Section Header */}
             <div className="d-flex justify-content-between align-items-center gap-3 mb-3">
 
@@ -61,6 +84,37 @@ const Jobs = () => {
                     <small className="text-muted">
                         Review available opportunities and their details.
                     </small>
+                </div>
+
+                <div className="card border-0 shadow-sm rounded-4 p-3 mb-3">
+                    <div className="row g-2">
+                        <div className="col-md-8">
+                            <input
+                                type="search"
+                                className="form-control"
+                                placeholder="Search job title, company, location, or employment type"
+                                value={search}
+                                onChange={(event) => {
+                                    setSearch(event.target.value);
+                                    setCurrentPage(1);
+                                }}
+                            />
+                        </div>
+                        <div className="col-md-4">
+                            <select
+                                className="form-select"
+                                value={statusFilter}
+                                onChange={(event) => {
+                                    setStatusFilter(event.target.value);
+                                    setCurrentPage(1);
+                                }}
+                            >
+                                <option value="all">All publication statuses</option>
+                                <option value="published">Published</option>
+                                <option value="unpublished">Unpublished</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
 
                 <button
@@ -88,7 +142,7 @@ const Jobs = () => {
                 /* Jobs List */
                 <div className="row g-3">
 
-                    {jobs.map((job, index) => (
+                    {paginatedJobs.map((job, index) => (
 
                         <div className="col-12" key={job._id}>
 
@@ -116,7 +170,6 @@ const Jobs = () => {
                                                         Unpublished
                                                     </span>
                                                 )}
-
                                             </div>
 
                                             {/* Employer */}
@@ -138,10 +191,12 @@ const Jobs = () => {
                                                     {job.experience}
                                                 </span>
 
-                                                <span>
-                                                    <i className="bi bi-briefcase me-1"></i>
-                                                    {job.employmentType}
-                                                </span>
+                                                {job.employmentType && (
+                                                    <span>
+                                                        <i className="bi bi-briefcase me-1"></i>
+                                                        {job.employmentType}
+                                                    </span>
+                                                )}
 
                                             </div>
 
@@ -222,7 +277,11 @@ const Jobs = () => {
                 </div>
 
             )}
-
+            <Pagination
+                currentPage={currentPage}
+                totalPages={filteredTotalPages}
+                onPageChange={(page) => setCurrentPage(page)}
+            />
         </div>
     );
 };

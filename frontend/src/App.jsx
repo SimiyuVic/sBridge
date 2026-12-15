@@ -56,6 +56,8 @@ import SeekerSettings from "./pages/jobseeker/Settings.jsx";
 import Skills from "./pages/jobseeker/Skills.jsx";
 import Messages from "./pages/Messages.jsx";
 import JobDetailsEditPage from "./pages/employer/JobDetails.jsx";
+import Privacy from "./pages/Privacy.jsx";
+import Terms from "./pages/Terms.jsx";
 
 
 function App() {
@@ -142,6 +144,8 @@ function App() {
           <Route path="/all-jobs" element={<AllJobs />} />
           <Route path="/about-us" element={<About />} />
           <Route path="/contact-us" element={<Contact />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="/job-details/:id" element={<JobDetails />} />
 
           {/* Authentication Routes */}

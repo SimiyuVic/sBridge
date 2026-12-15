@@ -1,240 +1,76 @@
+import { Link } from "react-router-dom";
+import { FaBriefcase, FaEnvelope, FaShieldAlt } from "react-icons/fa";
 
 const Footer = () => {
     return (
-        <footer className="bg-dark text-light mt-5">
-
+        <footer className="mt-5 text-light" style={{ background: "#102b4e" }}>
             <div className="container py-5">
                 <div className="row g-4">
-
-                    {/* Brand */}
-                    <div className="col-lg-4 col-md-6">
+                    <div className="col-lg-5">
                         <h4 className="fw-bold mb-3">
-                            skill<span className="text-primary">Bridge</span>
+                            skill<span style={{ color: "#8dbce0" }}>Bridge</span>
                         </h4>
-
-                        <p className="text-secondary pe-lg-5">
-                            Connecting talented people with the right
-                            opportunities and helping businesses build
-                            exceptional teams.
+                        <p className="text-white-50 mb-4" style={{ maxWidth: 440 }}>
+                            A modern recruitment platform for discovering opportunities, presenting skills, and managing the application process.
                         </p>
-
-                        {/* Social Media */}
-                        <div className="d-flex gap-3 mt-4">
-
-                            <a
-                                href="#"
-                                className="text-light fs-5"
-                                aria-label="LinkedIn"
-                            >
-                                <i className="bi bi-linkedin"></i>
-                            </a>
-
-                            <a
-                                href="#"
-                                className="text-light fs-5"
-                                aria-label="Twitter"
-                            >
-                                <i className="bi bi-twitter-x"></i>
-                            </a>
-
-                            <a
-                                href="#"
-                                className="text-light fs-5"
-                                aria-label="Facebook"
-                            >
-                                <i className="bi bi-facebook"></i>
-                            </a>
-
-                            <a
-                                href="#"
-                                className="text-light fs-5"
-                                aria-label="Instagram"
-                            >
-                                <i className="bi bi-instagram"></i>
-                            </a>
-
-                        </div>
+                        <Link to="/all-jobs" className="btn btn-light btn-sm">
+                            <FaBriefcase className="me-2" />
+                            Browse opportunities
+                        </Link>
                     </div>
 
-
-                    {/* Product */}
-                    <div className="col-6 col-lg-2 col-md-3">
-                        <h6 className="fw-bold mb-3">Product</h6>
-
-                        <ul className="list-unstyled">
-
-                            <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-search me-2"></i>
-                                    Browse Jobs
-                                </a>
-                            </li>
-
-                            <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-rocket-takeoff me-2"></i>
-                                    Startup Jobs
-                                </a>
-                            </li>
-
-                            <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-globe2 me-2"></i>
-                                    Remote Jobs
-                                </a>
-                            </li>
-
-                            <li>
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-plus-circle me-2"></i>
-                                    Post a Job
-                                </a>
-                            </li>
-
+                    <div className="col-6 col-lg-2">
+                        <h6 className="fw-bold mb-3">Explore</h6>
+                        <ul className="list-unstyled small">
+                            <li className="mb-2"><Link className="text-white-50 text-decoration-none" to="/all-jobs">Find jobs</Link></li>
+                            <li className="mb-2"><Link className="text-white-50 text-decoration-none" to="/about-us">About us</Link></li>
+                            <li><Link className="text-white-50 text-decoration-none" to="/contact-us">Contact</Link></li>
                         </ul>
                     </div>
 
+                    <div className="col-6 col-lg-2">
+                        <h6 className="fw-bold mb-3">Accounts</h6>
+                        <ul className="list-unstyled small">
+                            <li className="mb-2"><Link className="text-white-50 text-decoration-none" to="/login">Login</Link></li>
+                            <li className="mb-2"><Link className="text-white-50 text-decoration-none" to="/job-seekers">Join as job seeker</Link></li>
+                            <li><Link className="text-white-50 text-decoration-none" to="/employers">Join as employer</Link></li>
+                        </ul>
+                    </div>
 
-                    {/* Resources */}
-                    <div className="col-6 col-lg-2 col-md-3">
-                        <h6 className="fw-bold mb-3">Resources</h6>
-
-                        <ul className="list-unstyled">
-
+                    <div className="col-lg-3">
+                        <h6 className="fw-bold mb-3">Legal & support</h6>
+                        <ul className="list-unstyled small">
                             <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-question-circle me-2"></i>
-                                    FAQ
-                                </a>
+                                <Link className="text-white-50 text-decoration-none" to="/privacy">
+                                    <FaShieldAlt className="me-2" />
+                                    Privacy notice
+                                </Link>
                             </li>
-
                             <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-headset me-2"></i>
+                                <Link className="text-white-50 text-decoration-none" to="/terms">
+                                    Terms of use
+                                </Link>
+                            </li>
+                            <li>
+                                <Link className="text-white-50 text-decoration-none" to="/contact-us">
+                                    <FaEnvelope className="me-2" />
                                     Support
-                                </a>
+                                </Link>
                             </li>
-
-                            <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-shield-check me-2"></i>
-                                    Privacy Policy
-                                </a>
-                            </li>
-
-                            <li>
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-file-earmark-text me-2"></i>
-                                    Terms & Conditions
-                                </a>
-                            </li>
-
                         </ul>
                     </div>
-
-
-                    {/* Company */}
-                    <div className="col-6 col-lg-2 col-md-3">
-                        <h6 className="fw-bold mb-3">Company</h6>
-
-                        <ul className="list-unstyled">
-
-                            <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-info-circle me-2"></i>
-                                    About Us
-                                </a>
-                            </li>
-
-                            <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-envelope me-2"></i>
-                                    Contact Us
-                                </a>
-                            </li>
-
-                            <li>
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-briefcase me-2"></i>
-                                    Careers
-                                </a>
-                            </li>
-
-                        </ul>
-                    </div>
-
-
-                    {/* Employers */}
-                    <div className="col-6 col-lg-2 col-md-3">
-                        <h6 className="fw-bold mb-3">For Employers</h6>
-
-                        <ul className="list-unstyled">
-
-                            <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-megaphone me-2"></i>
-                                    Post a Job
-                                </a>
-                            </li>
-
-                            <li className="mb-2">
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-people me-2"></i>
-                                    Find Talent
-                                </a>
-                            </li>
-
-                            <li>
-                                <a href="#" className="text-secondary text-decoration-none">
-                                    <i className="bi bi-speedometer2 me-2"></i>
-                                    Employer Dashboard
-                                </a>
-                            </li>
-
-                        </ul>
-                    </div>
-
                 </div>
 
-
-                {/* Divider */}
-                <hr className="border-secondary my-4" />
-
-
-                {/* Bottom Footer */}
-                <div className="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
-
-                    <p className="text-secondary mb-0 small">
-                        © {new Date().getFullYear()} skillBridge. All rights reserved.
+                <hr className="border-light border-opacity-25 my-4" />
+                <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                    <p className="text-white-50 small mb-0">
+                        © {new Date().getFullYear()} SkillBridge. All rights reserved.
                     </p>
-
-                    <div className="d-flex gap-3">
-
-                        <a
-                            href="#"
-                            className="text-secondary text-decoration-none small"
-                        >
-                            Privacy
-                        </a>
-
-                        <a
-                            href="#"
-                            className="text-secondary text-decoration-none small"
-                        >
-                            Terms
-                        </a>
-
-                        <a
-                            href="#"
-                            className="text-secondary text-decoration-none small"
-                        >
-                            Cookies
-                        </a>
-
+                    <div className="d-flex gap-3 small">
+                        <Link className="text-white-50 text-decoration-none" to="/privacy">Privacy</Link>
+                        <Link className="text-white-50 text-decoration-none" to="/terms">Terms</Link>
                     </div>
-
                 </div>
-
             </div>
         </footer>
     );

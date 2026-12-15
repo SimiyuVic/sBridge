@@ -206,6 +206,32 @@ export const sendVerificationEmail = async ({ email, fullname, token }) => {
   });
 };
 
+export const sendContactMessageEmail = async ({ name, email, phone, message }) => {
+  const supportEmail =
+    process.env.CONTACT_SUPPORT_EMAIL ||
+    process.env.BREVO_SENDER_EMAIL ||
+    process.env.SMTP_USER;
+
+  if (!supportEmail) {
+    throw new Error("Support email is not configured");
+  }
+
+  await sendMail({
+    to: supportEmail,
+    subject: `SkillBridge contact message from ${name}`,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
+        <h2>New SkillBridge contact message</h2>
+        <p><strong>Name:</strong> ${String(name).replace(/[<>]/g, "")}</p>
+        <p><strong>Email:</strong> ${String(email).replace(/[<>]/g, "")}</p>
+        <p><strong>Phone:</strong> ${String(phone).replace(/[<>]/g, "")}</p>
+        <p><strong>Message:</strong></p>
+        <div style="white-space:pre-line;padding:16px;background:#f4f7fb;border-radius:8px">${String(message).replace(/[<>]/g, "")}</div>
+      </div>
+    `
+  });
+};
+
 export const sendPasswordResetEmail = async ({ email, fullname, token }) => {
   const baseUrl = getFrontendUrl();
   const resetUrl = `${baseUrl}/reset-password/${token}`;

@@ -1,5 +1,10 @@
 import express from "express";
-import { dashboardData, fetchUsers } from "../controllers/admin.controller.js";
+import {
+    dashboardData,
+    fetchUsers,
+    setUserAccountStatus,
+    deleteUserAccount
+} from "../controllers/admin.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 
 
@@ -16,4 +21,14 @@ router.get("/dashboard",
     authMiddleware.verifyToken,
     authMiddleware.authorizeRole("admin"),
     dashboardData);
+
+router.patch("/users/:userId/status",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("admin"),
+    setUserAccountStatus);
+
+router.delete("/users/:userId",
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("admin"),
+    deleteUserAccount);
 export default router;

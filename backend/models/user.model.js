@@ -46,6 +46,21 @@ const userSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    isSuspended: {
+        type: Boolean,
+        default: false,
+        index: true
+    },
+    suspendedAt: {
+        type: Date,
+        default: null
+    },
+    suspendedReason: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+        default: ""
+    },
     failedLoginAttempts: {
         type: Number,
         default: 0,
@@ -144,6 +159,13 @@ const userSchema = new mongoose.Schema({
         })
     }
 }, { timestamps: true });
+
+userSchema.index({
+    fullname: "text",
+    email: "text",
+    phone: "text",
+    location: "text"
+});
 
 const User = mongoose.model("User", userSchema); 
 

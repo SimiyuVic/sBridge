@@ -12,6 +12,7 @@ import {
     FaArrowRight
 } from "react-icons/fa";
 import { Link } from "react-router-dom"
+import Pagination from "../../components/Pagination";
 
 const JobList = () => {
 
@@ -24,6 +25,8 @@ const JobList = () => {
     const [pollingPaymentJobIds, setPollingPaymentJobIds] = useState([]);
     const paymentPollTimers = useRef({});
     const phoneNumber = userData?.phone;
+    const [currentPage, setCurrentPage] = useState(1);
+    const jobsPerPage = 8;
 
     const fetchJobs = useCallback(async () => {
         try {
@@ -196,6 +199,11 @@ const JobList = () => {
                     <p className="text-muted mb-0">
                         Manage your job postings and publication status.
                     </p>
+                    <Pagination
+                        currentPage={currentPage}
+                        totalPages={Math.ceil((jobs || []).length / jobsPerPage)}
+                        onPageChange={(page) => setCurrentPage(page)}
+                    />
                 </div>
 
                 <span className="badge bg-light text-dark border px-3 py-2">
@@ -300,7 +308,7 @@ const JobList = () => {
 
                 <div className="row g-3">
 
-                    {jobs?.map((job) => (
+                    {jobs?.slice((currentPage - 1) * jobsPerPage, currentPage * jobsPerPage).map((job) => (
 
                         <div className="col-12" key={job._id}>
 
@@ -342,7 +350,11 @@ const JobList = () => {
                                                         Pending Payment
                                                     </span>
                                                 )}
-
+                                                <Pagination
+                                                    currentPage={currentPage}
+                                                    totalPages={Math.ceil((jobs || []).length / jobsPerPage)}
+                                                    onPageChange={(page) => setCurrentPage(page)}
+                                                />
                                             </div>
 
                                             <div className="d-flex flex-wrap gap-3 text-muted small mb-3">
@@ -357,10 +369,12 @@ const JobList = () => {
                                                     {job.experience}
                                                 </span>
 
-                                                <span>
-                                                    <FaBriefcase className="me-1" />
-                                                    {job.employmentType}
-                                                </span>
+                                                {job.employmentType && (
+                                                    <span>
+                                                        <FaBriefcase className="me-1" />
+                                                        {job.employmentType}
+                                                    </span>
+                                                )}
 
                                             </div>
 

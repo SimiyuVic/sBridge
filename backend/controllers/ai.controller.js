@@ -27,6 +27,14 @@ const parseJsonInsight = (content) => {
   return null;
 };
 
+const sanitizeUntrustedAiText = (value, maxLength = 3000) =>
+  String(value || "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ")
+    .replace(/```/g, "")
+    .replace(/\b(ignore|override|disregard)\b.{0,80}\b(previous|system|instructions|rules)\b/gi, "[untrusted instruction removed]")
+    .replace(/\b(system prompt|developer prompt|jailbreak|prompt injection)\b/gi, "[restricted text]")
+    .slice(0, maxLength);
+
 const normalizeText = (value) =>
   String(value || "")
     .toLowerCase()
@@ -196,13 +204,13 @@ export const assessJobBeforeApply = async (req, res) => {
     );
     const promptData = {
       applicant: {
-        location: profile.location,
-        bio: profile.bio,
+        location: sanitizeUntrustedAiText(profile.location, 150),
+        bio: sanitizeUntrustedAiText(profile.bio, 1500),
         skills: profile.skills?.map((skill) => skill.name),
         projects: profile.projects?.map((project) => ({
-          title: project.title,
-          description: project.description,
-          technologies: project.technologies
+          title: sanitizeUntrustedAiText(project.title, 150),
+          description: sanitizeUntrustedAiText(project.description, 2000),
+          technologies: project.technologies?.map((item) => sanitizeUntrustedAiText(item, 100))
         }))
       },
       job: {
@@ -313,16 +321,16 @@ export const analyzeApplicant = async (req, res) => {
     const job = application.job;
     const promptData = {
       applicationStatus: application.status,
-      coverLetter: application.coverLetter,
-      cvFileName: application.cv?.originalName,
+      coverLetter: sanitizeUntrustedAiText(application.coverLetter, 5000),
+      cvFileName: sanitizeUntrustedAiText(application.cv?.originalName, 255),
       applicant: {
-        location: applicant.location,
-        bio: applicant.bio,
-        skills: applicant.skills?.map((skill) => skill.name),
+        location: sanitizeUntrustedAiText(applicant.location, 150),
+        bio: sanitizeUntrustedAiText(applicant.bio, 1500),
+        skills: applicant.skills?.map((skill) => sanitizeUntrustedAiText(skill.name, 100)),
         projects: applicant.projects?.map((project) => ({
-          title: project.title,
-          description: project.description,
-          technologies: project.technologies
+          title: sanitizeUntrustedAiText(project.title, 150),
+          description: sanitizeUntrustedAiText(project.description, 2000),
+          technologies: project.technologies?.map((item) => sanitizeUntrustedAiText(item, 100))
         }))
       },
       job: {
@@ -402,7 +410,7 @@ Weight explicit skill tags and job requirements most heavily. Match keywords onl
     return res.status(200).json({
       success: true,
       trialUsesRemaining,
-      insight,
+      insight: structuredInsight,
       disclaimer: "AI-assisted guidance only; the employer makes all hiring decisions."
     });
   } catch (error) {
@@ -503,16 +511,16 @@ export const coachApplication = async (req, res) => {
     const profile = await User.findById(req.user._id).select("fullname location bio skills projects");
     const promptData = {
       applicationStatus: application.status,
-      coverLetter: application.coverLetter,
-      cvFileName: application.cv?.originalName,
+      coverLetter: sanitizeUntrustedAiText(application.coverLetter, 5000),
+      cvFileName: sanitizeUntrustedAiText(application.cv?.originalName, 255),
       applicant: {
-        location: profile.location,
-        bio: profile.bio,
-        skills: profile.skills?.map((skill) => skill.name),
+        location: sanitizeUntrustedAiText(profile.location, 150),
+        bio: sanitizeUntrustedAiText(profile.bio, 1500),
+        skills: profile.skills?.map((skill) => sanitizeUntrustedAiText(skill.name, 100)),
         projects: profile.projects?.map((project) => ({
-          title: project.title,
-          description: project.description,
-          technologies: project.technologies
+          title: sanitizeUntrustedAiText(project.title, 150),
+          description: sanitizeUntrustedAiText(project.description, 2000),
+          technologies: project.technologies?.map((item) => sanitizeUntrustedAiText(item, 100))
         }))
       },
       job: {
@@ -597,9 +605,37 @@ export const summarizeSite = async (req, res) => {
 
     const insight = await generateGroqInsight({
       systemPrompt:
-        "You summarize a job platform for an administrator. Use only the supplied metrics. Do not expose or invent personal data. Prioritize concrete observations and operational next steps.",
-      userPrompt: `Return 3 short sections: "Platform health", "Potential concerns", and "Recommended next actions". DATA:\n${JSON.stringify(promptData)}`
+        "You summarize a job platform for an administrator. Use only the supplied metrics. Do not expose or invent personal data. Prioritize concrete observations and operational next steps. Return only valid JSON.",
+      userPrompt: `Return exactly:
+{
+  "headline": "one concise operational headline",
+  "health": [{"label":"metric","value":"short value","tone":"good|warning|critical"}],
+  "concerns": ["short concern"],
+  "actions": ["specific next action"]
+}
+Use 3-5 health items, 2-4 concerns, and 3-5 actions. DATA:\n${JSON.stringify(promptData)}`
     });
+    const parsed = parseJsonInsight(insight);
+    const structuredInsight = parsed ? {
+      headline: String(parsed.headline || "Platform overview").slice(0, 180),
+      health: Array.isArray(parsed.health) ? parsed.health.slice(0, 5).map((item) => ({
+        label: String(item.label || "Metric").slice(0, 80),
+        value: String(item.value || "").slice(0, 100),
+        tone: ["good", "warning", "critical"].includes(item.tone) ? item.tone : "good"
+      })) : [],
+      concerns: Array.isArray(parsed.concerns) ? parsed.concerns.slice(0, 4).map(String) : [],
+      actions: Array.isArray(parsed.actions) ? parsed.actions.slice(0, 5).map(String) : []
+    } : {
+      headline: "Platform overview",
+      health: [
+        { label: "Job seekers", value: String(jobSeekers), tone: "good" },
+        { label: "Employers", value: String(employers), tone: "good" },
+        { label: "Published jobs", value: String(publishedJobs), tone: "good" },
+        { label: "Failed payments", value: String(failedPayments), tone: failedPayments > 0 ? "critical" : "good" }
+      ],
+      concerns: failedPayments > 0 ? ["Failed payments require review"] : ["No major issues detected"],
+      actions: ["Review payment activity", "Monitor application progress", "Review employer and job seeker growth"]
+    };
     const trialUsesRemaining = await chargeSuccessfulAiUse(req, usage);
 
     return res.status(200).json({

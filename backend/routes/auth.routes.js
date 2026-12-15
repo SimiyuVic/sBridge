@@ -13,7 +13,8 @@ import {
     resetPassword,
     getCsrfToken,
     refreshSession,
-    logoutEverywhere
+    logoutEverywhere,
+    sendContactMessage
 } from "../controllers/auth.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import upload from "../middleware/image.middleware.js";
@@ -26,6 +27,7 @@ const router = express.Router();
 
 //login
 router.get("/csrf-token", getCsrfToken);
+router.post("/contact", accountLimiter, sendContactMessage);
 router.post("/refresh", refreshSession);
 router.post("/login", loginLimiter, loginUser);
 //check cookie

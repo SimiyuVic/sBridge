@@ -3,6 +3,8 @@ import { useSelector } from "react-redux";
 import axios from "axios";
 import JobCards from "../../../components/JobCards";
 import { FaBriefcase, FaWifi } from "react-icons/fa";
+import { Link } from "react-router-dom";
+import { FaArrowRight } from "react-icons/fa";
 
 const JobSection = () => {
 
@@ -37,12 +39,20 @@ const JobSection = () => {
     return (
         <section className="py-4">
             <div className="container">
-                <h4 className="text-center fw-bold mb-2">
-                    Latest <span className="border-bottom border-3 border-primary pb-1">Job</span> Vacancies
-                </h4>
-                <p className="text-muted text-center mb-4">
-                    Explore current opportunities and find your next role.
-                </p>
+                <div className="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+                    <div>
+                        <h2 className="h3 fw-bold mb-1">Latest job vacancies</h2>
+                        <p className="text-muted mb-0">
+                            Explore current roles and find your next position.
+                        </p>
+                    </div>
+                    {!loading && !error && jobs.length > 0 && (
+                        <Link to="/all-jobs" className="btn btn-outline-primary btn-sm">
+                            View all jobs
+                            <FaArrowRight className="ms-2" />
+                        </Link>
+                    )}
+                </div>
 
                 {loading && (
                     <div className="row g-3" aria-label="Loading latest jobs">

@@ -1,5 +1,5 @@
 
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 const Navbar = () => {
@@ -9,7 +9,7 @@ const Navbar = () => {
     //console.log(user)
 
     return (
-        <nav className="navbar navbar-expand-lg bg-body-tertiary py-3">
+        <nav className="navbar navbar-expand-lg public-navbar py-3">
             <div className="container">
 
                 <Link className="navbar-brand fw-bold fs-4" to="/">
@@ -30,27 +30,19 @@ const Navbar = () => {
                     <ul className="navbar-nav mx-auto gap-lg-2">
 
                         <li className="nav-item">
-                            <Link className="nav-link" to="/">
-                                Home
-                            </Link>
+                            <NavLink className="nav-link" to="/" end>Home</NavLink>
                         </li>
 
                         <li className="nav-item">
-                            <Link className="nav-link" to="/all-jobs">
-                                Find Jobs
-                            </Link>
+                            <NavLink className="nav-link" to="/all-jobs">Find jobs</NavLink>
                         </li>
 
                         <li className="nav-item">
-                            <Link className="nav-link" to="/about-us">
-                                About Us
-                            </Link>
+                            <NavLink className="nav-link" to="/about-us">About</NavLink>
                         </li>
 
                         <li className="nav-item">
-                            <Link className="nav-link" to="/contact-us">
-                                Contact
-                            </Link>
+                            <NavLink className="nav-link" to="/contact-us">Contact</NavLink>
                         </li>
 
                     </ul>

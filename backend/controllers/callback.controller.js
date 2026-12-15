@@ -6,6 +6,8 @@
 import Payment from "../models/payment.model.js";
 import Job from "../models/job.model.js";
 import User from "../models/user.model.js";
+import { queryStkPushStatus } from "../services/daraja.service.js";
+import { writeAudit } from "../services/security.service.js";
 
 
 export const handlePaymentCallback = async (req, res) => {
@@ -98,6 +100,54 @@ export const handlePaymentCallback = async (req, res) => {
         });
       }
 
+      let reconciled;
+      try {
+        reconciled = await queryStkPushStatus({
+          checkoutRequestId: CheckoutRequestID
+        });
+      } catch (reconcileError) {
+        console.error("M-Pesa reconciliation failed:", reconcileError.message);
+        payment.resultDescription = "Awaiting authoritative Daraja reconciliation";
+        await payment.save();
+        await writeAudit({
+          req,
+          action: "payment.reconciliation_failed",
+          targetType: "payment",
+          targetId: String(payment._id),
+          result: "blocked",
+          details: { purpose: payment.purpose }
+        });
+        return res.status(200).json({
+          success: true,
+          message: "Callback received; reconciliation pending"
+        });
+      }
+
+      if (Number(reconciled?.ResultCode) !== 0) {
+        payment.status = "failed";
+        payment.resultDescription =
+          reconciled?.ResultDesc || "Daraja status query did not confirm success";
+        await payment.save();
+        if (payment.jobId) {
+          await Job.findByIdAndUpdate(payment.jobId, {
+            paymentStatus: "unpaid",
+            isPublished: false
+          });
+        }
+        await writeAudit({
+          req,
+          action: "payment.reconciliation_failed",
+          targetType: "payment",
+          targetId: String(payment._id),
+          result: "blocked",
+          details: { purpose: payment.purpose }
+        });
+        return res.status(200).json({
+          success: true,
+          message: "Callback received; payment not confirmed"
+        });
+      }
+
       // Mark the payment as successful.
       payment.status = "success";
 
@@ -126,6 +176,17 @@ export const handlePaymentCallback = async (req, res) => {
           runValidators: true
         });
       }
+      await writeAudit({
+        req,
+        action: "payment.success",
+        targetType: "payment",
+        targetId: String(payment._id),
+        result: "success",
+        details: {
+          purpose: payment.purpose,
+          amount: payment.amount
+        }
+      });
     } else {
       // Mark the payment as failed because Daraja reported an unsuccessful transaction.
       payment.status = "failed";

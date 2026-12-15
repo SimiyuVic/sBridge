@@ -16,6 +16,12 @@ export const authMiddleware = {
             if (!user) {
                 return res.status(401).json({ success: false, message: "Session is invalid" });
             }
+            if (user.isSuspended) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Your account has been suspended"
+                });
+            }
 
             const refreshToken = req.cookies.sBridgeRefresh;
             if (!refreshToken) {
