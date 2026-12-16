@@ -58,6 +58,7 @@ import Messages from "./pages/Messages.jsx";
 import JobDetailsEditPage from "./pages/employer/JobDetails.jsx";
 import Privacy from "./pages/Privacy.jsx";
 import Terms from "./pages/Terms.jsx";
+import JobScraper from "./pages/admin/JobScraper .jsx";
 
 
 function App() {
@@ -167,6 +168,7 @@ function App() {
             <Route path="employers" element={<AdminEmployer />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="jobs" element={<Jobs />} />
+            <Route path="job-scraper" element={<JobScraper />} />
           </Route>
         </Route>
 

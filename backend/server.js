@@ -9,6 +9,9 @@ import paymentRoutes from "./routes/paymemt.routes.js";
 import darajaRoutes from "./routes/daraja.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import aiRoutes from "./routes/ai.routes.js";
+import scraperRoutes from "./routes/scraper.routes.js";
+import scrapedJobRoutes  from "./routes/scrappedjobs.routes.js";
+import publicScrapedJobRoutes from "./routes/publicScrapedJob.routes.js";
 import cors from "cors";  
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
@@ -23,6 +26,8 @@ import {
   globalLimiter,
   callbackLimiter
 } from "./middleware/rate-limit.middleware.js";
+import { startScraperScheduler } from "./services/scrapper/scraperScheduler.service.js";
+console.log("SERVER STARTED:", process.pid);
 
 dotenv.config(); // allows us to process environment variables
 //create an instance of express
@@ -79,8 +84,11 @@ app.use("/api/v1/mpesa", paymentRoutes);
 app.use("/api/v1/daraja", darajaRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/ai", aiRoutes);
+app.use("/api/v1/admin/scrapper", scraperRoutes);
+app.use("/api/v1/admin/scraped-jobs", scrapedJobRoutes);
+app.use("/api/v1/public/scraped-jobs", publicScrapedJobRoutes);
 
-app.use((error, req, res, next) => {
+app.use((error, req, res, next) => { 
   if (error?.type === "entity.parse.failed") {
     return res.status(400).json({
       success: false,
@@ -117,11 +125,21 @@ app.use((error, req, res, next) => {
 });
 
 const startServer = async () => {
-  connectDB();
+    try {
+        await connectDB();
 
-  app.listen(MYPORT, () => {
-    console.log(`Listening to request via PORT ${MYPORT}`);
-  });
+        console.log("MongoDB connected successfully.");
+
+        startScraperScheduler();
+
+        app.listen(MYPORT, () => {
+            console.log(`Listening to request via PORT ${MYPORT}`);
+        });
+
+    } catch (error) {
+        console.error("Server startup failed:", error.message);
+        process.exit(1);
+    }
 };
 
 startServer();

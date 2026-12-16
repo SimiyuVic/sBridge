@@ -335,17 +335,49 @@ const Skills = () => {
                                 ) : (
                                     <div className="d-flex flex-wrap gap-2">
                                         {profile.skills.map((skill, index) => (
-                                            <span className="badge bg-primary bg-opacity-10 text-primary px-3 py-2 d-flex align-items-center gap-2" key={skill._id || `${skill.name}-${index}`}>
-                                                {skill.name}
-                                                {skill._id && (
-                                                    <button
-                                                        type="button"
-                                                        className="btn-close btn-close-white small"
-                                                        aria-label={`Remove ${skill.name}`}
-                                                        onClick={() => deleteSkill(skill._id)}
-                                                    ></button>
-                                                )}
-                                            </span>
+                                            <span
+    key={skill._id || `${skill.name}-${index}`}
+    className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill"
+    style={{
+        backgroundColor: "#eef4ff",
+        color: "#315fba",
+        fontSize: "0.85rem",
+        fontWeight: "500",
+        border: "1px solid #d6e4ff",
+        transition: "all 0.2s ease"
+    }}
+>
+    {skill.name}
+
+    {skill._id && (
+        <button
+            type="button"
+            className="d-flex align-items-center justify-content-center border-0 rounded-circle"
+            style={{
+                width: "18px",
+                height: "18px",
+                backgroundColor: "#d6e4ff",
+                color: "#315fba",
+                fontSize: "13px",
+                lineHeight: "1",
+                cursor: "pointer",
+                padding: 0
+            }}
+            aria-label={`Remove ${skill.name}`}
+            onClick={() => deleteSkill(skill._id)}
+            onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = "#dc3545";
+                e.currentTarget.style.color = "#fff";
+            }}
+            onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = "#d6e4ff";
+                e.currentTarget.style.color = "#315fba";
+            }}
+        >
+            &times;
+        </button>
+    )}
+</span>
                                         ))}
                                     </div>
                                 )}

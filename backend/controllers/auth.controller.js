@@ -10,6 +10,7 @@ import {
 } from "../services/mail.service.js";
 import Session from "../models/session.model.js";
 import { generateToken, hashToken, writeAudit } from "../services/security.service.js";
+import ScrapedJob from "../models/ScrapedJob.js";
 
 export const loginUser = async (req, res) => {
   try {
@@ -682,12 +683,28 @@ export const resetPassword = async (req, res) => {
 };
 
 //fetch job details
-export const jobDetails = async(req, res)=>{
-  try{
-   const jobDetails = await Job.findById(req.params.id);
-    //console.log(jobDetails);
+export const jobDetails = async (req, res) => {
+  try {
+    // First check employer-posted jobs
+    const employerJob = await Job.findById(req.params.id);
 
-    if(!jobDetails){
+    if (employerJob) {
+      return res.status(200).json({
+        success: true,
+        jobDetails: {
+          ...employerJob.toObject(),
+          jobSource: "employer"
+        }
+      });
+    }
+
+    // If not found, check approved scraped jobs
+    const scrapedJob = await ScrapedJob.findOne({
+      _id: req.params.id,
+      status: "approved"
+    });
+
+    if (!scrapedJob) {
       return res.status(404).json({
         success: false,
         message: "Job does not exist"
@@ -696,11 +713,16 @@ export const jobDetails = async(req, res)=>{
 
     return res.status(200).json({
       success: true,
-      jobDetails
+      jobDetails: {
+        ...scrapedJob.toObject(),
+        jobSource: "scraped",
+        requiredSkills: scrapedJob.skills || []
+      }
     });
-  }
-  catch(error){
+
+  } catch (error) {
     console.log(error);
+
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
@@ -737,4 +759,4 @@ export const fetchPublishedJobs = async (req, res) => {
 
     }
 };
-
+ 

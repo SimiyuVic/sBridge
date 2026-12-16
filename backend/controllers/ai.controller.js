@@ -3,6 +3,7 @@ import Job from "../models/job.model.js";
 import User from "../models/user.model.js";
 import Payment from "../models/payment.model.js";
 import { generateGroqInsight } from "../services/groq.service.js";
+import ScrapedJob from "../models/ScrapedJob.js";
 
 const parseJsonInsight = (content) => {
   const cleaned = content
@@ -164,9 +165,64 @@ const chargeSuccessfulAiUse = async (req, usage) => {
   return updated?.aiSubscription?.trialUsesRemaining ?? null;
 };
 
+
 export const assessJobBeforeApply = async (req, res) => {
   try {
+    let job;
+    let jobSource;
+
+    // Check employer-posted jobs first
+    const employerJob = await Job.findById(req.params.jobId).select(
+      "jobTitle companyName location employmentType experience jobDescription jobRequirements requiredSkills deadline isPublished paymentStatus"
+    );
+
+    if (employerJob) {
+      job = employerJob;
+      jobSource = "employer";
+
+      if (!job.isPublished || job.paymentStatus !== "paid") {
+        return res.status(400).json({
+          success: false,
+          message: "This job is not accepting applications"
+        });
+      }
+
+      if (!job.deadline || new Date(job.deadline) < new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: "The application deadline has passed"
+        });
+      }
+    } else {
+      // Check approved scraped jobs
+      const scrapedJob = await ScrapedJob.findOne({
+        _id: req.params.jobId,
+        status: "approved"
+      }).select(
+        "jobTitle companyName location employmentType experience jobDescription jobRequirements skills deadline applicationUrl"
+      );
+
+      if (!scrapedJob) {
+        return res.status(404).json({
+          success: false,
+          message: "Job not found"
+        });
+      }
+
+      job = scrapedJob;
+      jobSource = "scraped";
+
+      if (job.deadline && new Date(job.deadline) < new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: "The application deadline has passed"
+        });
+      }
+    }
+
+    // Consume AI usage after validating the job
     const usage = await consumeAiUse(req, res);
+
     if (!usage.allowed) {
       return res.status(402).json({
         success: false,
@@ -174,34 +230,15 @@ export const assessJobBeforeApply = async (req, res) => {
         message: usage.message
       });
     }
-    const job = await Job.findById(req.params.jobId).select(
-      "jobTitle companyName location employmentType experience jobDescription jobRequirements requiredSkills deadline isPublished paymentStatus"
-    );
 
-    if (!job) {
-      return res.status(404).json({
-        success: false,
-        message: "Job not found"
-      });
-    }
-
-    if (!job.isPublished || job.paymentStatus !== "paid") {
-      return res.status(400).json({
-        success: false,
-        message: "This job is not accepting applications"
-      });
-    }
-
-    if (!job.deadline || new Date(job.deadline) < new Date()) {
-      return res.status(400).json({
-        success: false,
-        message: "The application deadline has passed"
-      });
-    }
+    const requiredSkills = jobSource === "scraped"
+      ? job.skills || []
+      : job.requiredSkills || [];
 
     const profile = await User.findById(req.user._id).select(
       "location bio skills projects"
     );
+
     const promptData = {
       applicant: {
         location: sanitizeUntrustedAiText(profile.location, 150),
@@ -210,7 +247,9 @@ export const assessJobBeforeApply = async (req, res) => {
         projects: profile.projects?.map((project) => ({
           title: sanitizeUntrustedAiText(project.title, 150),
           description: sanitizeUntrustedAiText(project.description, 2000),
-          technologies: project.technologies?.map((item) => sanitizeUntrustedAiText(item, 100))
+          technologies: project.technologies?.map((item) =>
+            sanitizeUntrustedAiText(item, 100)
+          )
         }))
       },
       job: {
@@ -221,7 +260,7 @@ export const assessJobBeforeApply = async (req, res) => {
         experience: job.experience,
         description: job.jobDescription,
         requirements: job.jobRequirements,
-        requiredSkills: job.requiredSkills
+        requiredSkills
       }
     };
 
@@ -243,6 +282,7 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
     });
 
     const parsed = parseJsonInsight(rawInsight);
+
     if (!parsed) {
       return res.status(502).json({
         success: false,
@@ -254,6 +294,7 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
       100,
       Math.max(0, Number(parsed.qualificationScore) || 0)
     );
+
     const deterministic = calculateDeterministicMatch({
       candidate: {
         bio: profile?.bio,
@@ -262,15 +303,19 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
       },
       job: promptData.job
     });
+
     const blendedScore = promptData.job.requiredSkills?.length
       ? Math.round((qualificationScore * 0.55) + (deterministic.score * 0.45))
       : qualificationScore;
+
     const finalScore = Math.max(blendedScore, deterministic.score);
     const allowedQualifications = ["strong", "partial", "low"];
+
     const trialUsesRemaining = await chargeSuccessfulAiUse(req, usage);
 
     return res.status(200).json({
       success: true,
+      jobSource,
       trialUsesRemaining,
       insight: {
         qualificationScore: finalScore,
@@ -279,10 +324,16 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
           : (finalScore >= 75 ? "strong" : finalScore >= 45 ? "partial" : "low"),
         summary: String(parsed.summary || "").slice(0, 2000),
         matchedRequirements: Array.isArray(parsed.matchedRequirements)
-          ? [...new Set([...parsed.matchedRequirements.map(String), ...deterministic.matched])].slice(0, 8)
+          ? [...new Set([
+            ...parsed.matchedRequirements.map(String),
+            ...deterministic.matched
+          ])].slice(0, 8)
           : deterministic.matched,
         missingRequirements: Array.isArray(parsed.missingRequirements)
-          ? [...new Set([...parsed.missingRequirements.map(String), ...deterministic.missing])].slice(0, 8)
+          ? [...new Set([
+            ...parsed.missingRequirements.map(String),
+            ...deterministic.missing
+          ])].slice(0, 8)
           : deterministic.missing,
         actionAdvice: String(parsed.actionAdvice || "").slice(0, 1000)
       },
@@ -292,6 +343,7 @@ Keep arrays short and no markdown.\n\nDATA:\n${JSON.stringify(promptData)}`,
     return sendGroqError(res, error);
   }
 };
+
 
 export const analyzeApplicant = async (req, res) => {
   try {
@@ -380,9 +432,9 @@ Weight explicit skill tags and job requirements most heavily. Match keywords onl
     });
     const finalScore = promptData.job.requiredSkills?.length
       ? Math.max(
-          Math.round((qualificationScore * 0.55) + (deterministic.score * 0.45)),
-          deterministic.score
-        )
+        Math.round((qualificationScore * 0.55) + (deterministic.score * 0.45)),
+        deterministic.score
+      )
       : qualificationScore;
     const allowedQualifications = ["strong", "partial", "low"];
     const allowedRecommendations = ["advance_to_interview", "consider", "do_not_prioritize"];

@@ -1,7 +1,12 @@
 import { Link } from "react-router-dom";
 import { FaArrowRight, FaBriefcase, FaUserTie } from "react-icons/fa";
 
+import { useSelector } from "react-redux";
+
 const HeroSection = () => {
+
+    const status = useSelector((state) => state.auth.isLoggedIn);
+
     return (
         <section className="bg-white border-bottom">
             <div className="container py-5 py-lg-6">
@@ -18,10 +23,18 @@ const HeroSection = () => {
                                 <FaBriefcase className="me-2" />
                                 Find jobs
                             </Link>
-                            <Link to="/employers" className="btn btn-outline-primary px-4 py-2">
-                                <FaUserTie className="me-2" />
-                                Hire talent
-                            </Link>
+                            {
+                                status ? (
+                                    <span className="text-success fw-semibold">
+                                        
+                                    </span>
+                                ) : (
+                                    <Link to="/employers" className="btn btn-outline-primary px-4 py-2">
+                                        <FaUserTie className="me-2" />
+                                        Hire talent
+                                    </Link>
+                                )
+                            }
                         </div>
                         <div className="d-flex flex-wrap gap-4 mt-4 small text-muted">
                             <span>Structured applications</span>

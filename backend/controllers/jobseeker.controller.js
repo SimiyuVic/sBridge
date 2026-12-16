@@ -10,6 +10,7 @@ import {
 import { createNotification } from "./notification.controller.js";
 import { cloudinary } from "../utils/cloudinary.js";
 import { writeAudit } from "../services/security.service.js";
+import ScrapedJob from "../models/ScrapedJob.js";
 
 export const createJobSeeker = async (req, res) => {
   try {
@@ -106,26 +107,63 @@ export const createJobSeeker = async (req, res) => {
 };
 
 //all jobs
-export const fetchAllJobs = async (req, res) => {
-  try {
-    const jobs = await Job.find({
-      paymentStatus: "paid",
-      isPublished: true,
-      deadline: { $gte: new Date() }
-    }).sort({ createdAt: -1 });
 
-    return res.status(200).json({
-      success: true,
-      jobs
-    });
-  } catch (error) {
-    //console.log(error);
-    return res.status(500).json({
-      success: false,
-      message: "Something went wrong"
-    });
-  }
+export const fetchAllJobs = async (req, res) => {
+    try {
+        const now = new Date();
+
+        const [employerJobs, scrapedJobs] = await Promise.all([
+            Job.find({
+                paymentStatus: "paid",
+                isPublished: true,
+                deadline: { $gte: now }
+            }).lean(),
+
+            ScrapedJob.find({
+                status: "approved",
+                $or: [
+                    { deadline: null },
+                    { deadline: { $gte: now } }
+                ]
+            }).lean()
+        ]);
+
+        const formattedEmployerJobs = employerJobs.map(job => ({
+            ...job,
+            jobSource: "employer"
+        }));
+
+        const formattedScrapedJobs = scrapedJobs.map(job => ({
+            ...job,
+            jobSource: "scraped"
+        }));
+
+        const jobs = [
+            ...formattedEmployerJobs,
+            ...formattedScrapedJobs
+        ].sort((a, b) => {
+            const dateA = a.publishedAt || a.createdAt;
+            const dateB = b.publishedAt || b.createdAt;
+
+            return new Date(dateB) - new Date(dateA);
+        });
+
+        return res.status(200).json({
+            success: true,
+            total: jobs.length,
+            jobs
+        });
+
+    } catch (error) {
+        console.error("Fetch all jobs error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Something went wrong"
+        });
+    }
 };
+
 
 const uploadApplicationCv = (file) =>
   new Promise((resolve, reject) => {

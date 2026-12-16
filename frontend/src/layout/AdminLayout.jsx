@@ -2,10 +2,10 @@
 import DashboardNavBar from "../components/DashboardNavBar";
 import SideBar from "../components/SideBar";
 import { Outlet } from "react-router-dom";
+
 import { AiOutlineDashboard } from "react-icons/ai";
 import { GrUserManager } from "react-icons/gr";
-import { FaUsers } from "react-icons/fa6";
-import { FaCog } from "react-icons/fa";
+import { FaUsers, FaCog, FaRobot } from "react-icons/fa";
 import { MdWork } from "react-icons/md";
 
 const AdminLayout = () => {
@@ -14,6 +14,7 @@ const AdminLayout = () => {
         { name: "Employers", path: "/admin/employers", icon: <GrUserManager /> },
         { name: "Job Seekers", path: "/admin/job-seekers", icon: <FaUsers /> },
         { name: "Jobs", path: "/admin/jobs", icon: <MdWork /> },
+        { name: "Job Scraper", path: "/admin/job-scraper", icon: <FaRobot /> },
         { name: "Settings", path: "/admin/settings", icon: <FaCog /> }
     ];
 
@@ -22,9 +23,7 @@ const AdminLayout = () => {
             <SideBar links={adminLinks} title="Admin Dashboard" />
 
             <main className="content">
-                <div
-                    className="card dashboard-shell-header p-3 border-0 text-white"
-                >
+                <div className="card dashboard-shell-header p-3 border-0 text-white">
                     <DashboardNavBar />
                 </div>
 
