@@ -1024,7 +1024,7 @@ const JobDetails = () => {
                                                         Submitting...
                                                     </>
                                                 ) : (
-                                                    "Submit application"
+                                                    "Submit application" 
                                                 )}
                                             </button>
                                         </div>
