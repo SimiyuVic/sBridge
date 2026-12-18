@@ -50,7 +50,7 @@ app.use(
     origin: (origin, callback) => {
       const allowed = [
         "http://localhost:5173",
-        "https://s-bridge.vercel.app/",
+        "https://s-bridge.vercel.app",
         process.env.FRONTEND_URL
       ].filter(Boolean).map((item) => item.replace(/\/+$/, ""));
       if (!origin || allowed.includes(origin.replace(/\/+$/, ""))) {
