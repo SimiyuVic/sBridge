@@ -39,7 +39,7 @@ export const sanitizeMongoKeys = (req, res, next) => {
 
 const getAllowedOrigins = () => [
   "http://localhost:5173",
-  "https://sbridge-frontend.vercel.app",
+  "http://s-bridge.vercel.app",
   process.env.FRONTEND_URL
 ].filter(Boolean).map((origin) => origin.replace(/\/+$/, ""));
 
